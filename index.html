@@ -1,0 +1,2876 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b4573a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171310" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Receptjeink">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Receptjeink</title>
+<style>
+:root {
+  --bg: #fbf7f2;
+  --card: #ffffff;
+  --ink: #2b2521;
+  --muted: #7d7168;
+  --line: #e8ddd2;
+  --accent: #b4573a;
+  --accent-soft: #f3e2d9;
+  --ok: #4a7c59;
+  --warn: #b8862b;
+  --danger: #a83f36;
+  /* A --primary az "aktív" gombok színe: ugyanaz, mint az Új recept gombé. */
+  --primary: #b4573a;
+  --radius: 16px;
+  --shadow: 0 1px 2px rgba(43,37,33,.06), 0 6px 18px rgba(43,37,33,.06);
+  --nav-h: 64px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior-y: contain;
+}
+h1, h2, h3 { margin: 0 0 8px; line-height: 1.25; }
+h1 { font-size: 22px; letter-spacing: -.01em; }
+h2 { font-size: 17px; }
+h3 { font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+p { margin: 0 0 10px; }
+a { color: var(--accent); }
+button, input, select, textarea { font: inherit; color: inherit; }
+
+/* ---------- Fejléc ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  background: rgba(251,247,242,.92);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 16px 10px;
+}
+.topbar-row { display: flex; align-items: center; gap: 10px; position: relative; }
+/* A cím középen: a bal oldali vissza gomb és a jobb oldali beállítás
+   ugyanolyan széles, ezért a felirat pontosan középre kerül. */
+.topbar-back { width: 38px; justify-content: center; padding-left: 0; padding-right: 0; }
+.brand { font-weight: 700; font-size: 20px; letter-spacing: -.02em; flex: 1; text-align: center; }
+.brand span { color: var(--accent); }
+.topbar .spacer { flex: 1; }
+
+/* ---------- Tartalom ---------- */
+main { padding: 16px 16px 24px; max-width: 900px; margin: 0 auto; }
+.view { display: none; }
+.view.active { display: block; animation: fade .18s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Kereső ---------- */
+.search {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 999px; padding: 10px 16px; box-shadow: var(--shadow);
+}
+.search input { flex: 1; border: 0; background: transparent; outline: none; font-size: 16px; }
+.search svg { flex: none; opacity: .5; }
+
+/* ---------- Kártyák ---------- */
+.card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 16px; margin-bottom: 12px;
+}
+.card.tight { padding: 12px 14px; }
+.recipe-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 620px) { .recipe-grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) { .recipe-grid { grid-template-columns: 1fr 1fr 1fr; } }
+
+.recipe-card { display: flex; flex-direction: column; gap: 0; overflow: hidden; padding: 0; cursor: pointer; }
+.recipe-card .thumb {
+  align-self: flex-end; width: 72px; height: 72px; margin: 0 12px 12px;
+  border-radius: 10px; background: var(--accent-soft); overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--accent); font-size: 24px;
+}
+.recipe-card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.recipe-card .body { padding: 12px 14px 0; }
+.recipe-card .name { font-weight: 650; font-size: 16px; margin-bottom: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 13px; align-items: center; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--accent-soft); color: var(--accent);
+  border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600;
+}
+.chip.grey { background: #f0ebe4; color: var(--muted); }
+.chip.on { background: var(--accent); color: #fff; }
+.chip.on button { color: #fff !important; }
+.chip.ok { background: #e4efe6; color: var(--ok); }
+.chip.warn { background: #f7eed9; color: var(--warn); }
+.chip.danger { background: #f6e2e0; color: var(--danger); }
+.fav { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,.9); border: 0; border-radius: 999px; width: 34px; height: 34px; font-size: 16px; cursor: pointer; }
+.recipe-card { position: relative; }
+
+/* ---------- Gombok ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 12px; padding: 11px 16px; font-weight: 600; cursor: pointer;
+  min-height: 44px; transition: transform .06s ease, background .15s ease;
+}
+.btn:active { transform: scale(.985); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:active { filter: brightness(.94); }
+.btn.ghost { background: transparent; }
+.btn.danger { color: var(--danger); border-color: #eccdc9; background: #fdf4f3; }
+.btn.block { width: 100%; }
+.btn.small { min-height: 36px; padding: 7px 12px; font-size: 14px; border-radius: 10px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Típus-szűrő gombok a keresőmező alatt */
+.filter-chips {
+  display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 12px;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.filter-chips::-webkit-scrollbar { display: none; }
+.filter-chips .fchip {
+  flex: 0 0 auto; border: 1px solid #e2d9cd; background: #fff; color: var(--text);
+  border-radius: 999px; padding: 7px 14px; font-size: 13.5px; font-weight: 600;
+  font-family: inherit; cursor: pointer; white-space: nowrap;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.filter-chips .fchip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* A két külön szűrőmező egymás alatt */
+.filter-box {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 12px 12px 10px; margin-bottom: 12px;
+}
+.filter-box-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; font-weight: 700; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px;
+}
+.filter-box .filter-chips { padding-bottom: 0; flex-wrap: wrap; overflow: visible; }
+.filter-chips .fchip:active { transform: scale(.97); }
+
+/* Adagszám léptető a receptnézetben */
+.serv-row {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 14px;
+  background: #fff; border: 1px solid #e6ded4; border-radius: 12px; padding: 8px 12px;
+}
+.serv-row .lbl { font-size: 14px; color: var(--muted); flex: 1; }
+.serv-row .val { font-weight: 700; font-size: 16px; min-width: 74px; text-align: center; }
+.serv-btn {
+  width: 38px; height: 38px; border-radius: 10px; border: 1px solid #e2d9cd;
+  background: #faf7f2; color: var(--text); font-size: 20px; font-weight: 700;
+  line-height: 1; cursor: pointer; font-family: inherit;
+}
+.serv-btn:active { background: #f0e9df; }
+.serv-btn:disabled { opacity: .4; cursor: not-allowed; }
+.serv-note { font-size: 12.5px; color: var(--muted); margin: -8px 0 14px; }
+.serv-note[hidden] { display: none; }
+
+/* Receptválasztó a heti menüben — azonnali, hálózat nélkül */
+.pick-list { max-height: 46vh; overflow-y: auto; margin-top: 4px; }
+.pick-list button {
+  display: block; width: 100%; text-align: left; padding: 12px 14px; margin-bottom: 6px;
+  border: 1px solid #e6ded4; background: #fff; border-radius: 10px;
+  font-family: inherit; font-size: 15px; color: var(--text); cursor: pointer;
+}
+.pick-list button:active { background: #f5f1ea; }
+.pick-list .t { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+/* Bevásárlólista-sorok (több lista összevonásához) */
+.list-head { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.list-row {
+  display: flex; align-items: center; gap: 10px; padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.list-row:last-child { border-bottom: 0; }
+.list-row.picked { background: #f6f1e8; border-radius: 9px; }
+.list-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--primary); flex: none; }
+.list-row .pick-ph { width: 20px; flex: none; }
+.list-row .list-name {
+  flex: 1; text-align: left; border: 0; background: transparent; font-family: inherit;
+  font-size: 15px; color: var(--text); cursor: pointer; padding: 2px 0;
+}
+
+/* Szerkesztő sorok (hozzávaló / lépés) */
+.ed-row { display: grid; grid-template-columns: 1fr 74px 62px 28px; gap: 6px; margin-bottom: 6px; align-items: center; }
+.ed-row input { padding: 8px 9px; font-size: 14px; }
+.ed-row .rm, .ed-step .rm {
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font-size: 15px; padding: 2px;
+}
+.ed-step { display: grid; grid-template-columns: 26px 1fr 26px; gap: 6px; margin-bottom: 8px; align-items: start; }
+.ed-step .n { font-size: 13px; color: var(--muted); padding-top: 10px; text-align: right; }
+.ed-step textarea { padding: 8px 9px; font-size: 14px; resize: vertical; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+/* Hozzávaló-gombok */
+.ing-chips { display: flex; flex-wrap: wrap; gap: 7px; max-height: 42vh; overflow-y: auto; padding: 2px 0 4px; }
+.ing-chips .ichip {
+  border: 1px solid #e2d9cd; background: #fff; border-radius: 999px; padding: 7px 13px;
+  font-family: inherit; font-size: 13.5px; color: var(--text); cursor: pointer;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.ing-chips .ichip.on {
+  background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700;
+  box-shadow: 0 1px 3px rgba(180,87,58,.35);
+}
+.ing-chips .ichip.on::before { content: "✓ "; }
+.ing-chips .ichip:active { transform: scale(.97); }
+.ing-search { margin-bottom: 8px; }
+
+/* Hétválasztó a hét másolásához: kicsi, csak heteket mutat */
+.week-cal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-bottom: 10px;
+}
+.week-cal-head b { font-size: 15px; }
+.week-cal-head .nav-btn {
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
+  background: #fff; font-size: 18px; line-height: 1; cursor: pointer; color: var(--text);
+}
+.week-cal { display: flex; flex-direction: column; gap: 7px; max-height: 46vh; overflow-y: auto; }
+.week-cell {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  background: #fff; border: 1px solid var(--line); border-radius: 11px;
+  padding: 9px 12px; cursor: pointer; font-family: inherit; text-align: left;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.week-cell .wnum { font-size: 12px; color: var(--muted); font-weight: 600; }
+.week-cell .wrange { font-size: 14px; color: var(--text); font-weight: 600; }
+.week-cell.picked { background: var(--accent); border-color: var(--accent); }
+.week-cell.picked .wnum, .week-cell.picked .wrange { color: #fff; }
+.week-cell.current { opacity: .45; cursor: default; }
+.week-cell.dim { opacity: .55; }
+.week-cell:active:not(.current) { transform: scale(.99); }
+
+/* Naptárnézet a hét másolásához */
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 8px 0 14px; }
+.cal-grid .cal-head { font-size: 11.5px; text-align: center; color: var(--muted); font-weight: 700; }
+.cal-grid .cal-day {
+  aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 9px; border: 1px solid transparent; font-size: 14px; cursor: pointer;
+  background: #faf7f2; font-family: inherit; color: var(--text); position: relative;
+}
+.cal-grid .cal-day.other { color: #c3b8ab; background: transparent; cursor: default; }
+.cal-grid .cal-day.today { border-color: var(--primary); font-weight: 700; }
+.cal-grid .cal-day.sel { background: var(--primary); color: #fff; font-weight: 700; }
+.cal-grid .cal-day .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); position: absolute; bottom: 5px; }
+.cal-grid .cal-day.sel .dot { background: #fff; }
+.cal-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+
+/* ---------- Űrlap ---------- */
+label.field { display: block; margin-bottom: 12px; }
+label.field > span { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+input[type=text], input[type=number], input[type=date], select, textarea {
+  width: 100%; border: 1px solid var(--line); border-radius: 11px;
+  padding: 11px 12px; background: #fff; outline: none;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(180,87,58,.12); }
+textarea { resize: vertical; min-height: 90px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 420px) { .grid3 { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- Alsó navigáció ---------- */
+nav.bottom {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: flex; background: rgba(255,255,255,.96);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+}
+nav.bottom button {
+  flex: 1; border: 0; background: transparent; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 2px;
+}
+nav.bottom button.active { color: var(--accent); }
+nav.bottom .ico { font-size: 19px; line-height: 1; }
+
+/* ---------- Állapotsáv ---------- */
+.banner {
+  border-radius: 12px; padding: 10px 14px; margin-bottom: 12px;
+  font-size: 14px; font-weight: 600; display: none;
+}
+.banner.show { display: block; }
+.banner.offline { background: #f7eed9; color: #7a5a10; }
+.banner.error { background: #f6e2e0; color: var(--danger); }
+.banner.info { background: #e4efe6; color: var(--ok); }
+
+/* ---------- Toast ---------- */
+#toast {
+  position: fixed; left: 50%; bottom: calc(var(--nav-h) + 18px);
+  transform: translateX(-50%) translateY(20px);
+  background: #2b2521; color: #fff; padding: 11px 18px; border-radius: 12px;
+  font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none;
+  transition: opacity .2s, transform .2s; z-index: 60; max-width: 90vw; text-align: center;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------- Modális ---------- */
+.sheet {
+  position: fixed; inset: 0; z-index: 50; display: none;
+  background: rgba(43,37,33,.45); align-items: flex-end; justify-content: center;
+}
+.sheet.open { display: flex; }
+.sheet-inner {
+  background: var(--bg); width: 100%; max-width: 720px;
+  border-radius: 20px 20px 0 0; max-height: 92vh; overflow-y: auto;
+  padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  animation: up .22s ease;
+}
+@keyframes up { from { transform: translateY(30px); } to { transform: none; } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.sheet-head h2 { margin: 0; }
+.x { border: 0; background: #f0ebe4; width: 34px; height: 34px; border-radius: 999px; font-size: 17px; cursor: pointer; }
+
+/* Hibaüzenet-doboz: hosszú szöveg is elolvasható, másolható */
+.error-box {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 90;
+  background: #fff4f2; border: 1px solid #e8b4ad; border-radius: 14px;
+  padding: 12px 14px; box-shadow: 0 8px 28px rgba(43,37,33,.18);
+  max-height: 55vh; overflow-y: auto;
+}
+.error-box[hidden] { display: none; }
+.error-box-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.error-box-head strong { color: #b3261e; font-size: 14px; }
+.error-box-head button { border: 0; background: none; font-size: 16px; cursor: pointer; color: #b3261e; }
+.error-box-body {
+  font-size: 12.5px; line-height: 1.5; color: #6b4a45;
+  white-space: pre-wrap; word-break: break-word;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  margin-bottom: 10px;
+}
+
+
+/* Saját megerősítő ablak (a böngésző confirm() helyett) */
+.confirm-sheet { z-index: 80; }
+.confirm-inner { border-radius: 20px; margin: 0 14px 14px; max-width: 480px; }
+.confirm-inner p { margin: 0 0 16px; line-height: 1.5; color: var(--muted); }
+.confirm-inner .btn-row { justify-content: flex-end; }
+
+/* ---------- Hozzávaló sor ---------- */
+.ing-row { display: grid; grid-template-columns: 1fr 64px 76px 34px; gap: 6px; margin-bottom: 6px; align-items: center; }
+.ing-row input { padding: 9px 10px; font-size: 14px; }
+.ing-row .del { border: 0; background: #f0ebe4; border-radius: 9px; height: 36px; cursor: pointer; color: var(--danger); font-size: 15px; }
+
+/* ---------- Recept részletek ---------- */
+.detail-hero { border-radius: var(--radius); overflow: hidden; margin-bottom: 14px; background: var(--accent-soft); }
+.detail-hero img { width: 100%; display: block; max-height: 320px; object-fit: cover; }
+.steps li { margin-bottom: 10px; }
+.steps { padding-left: 20px; }
+.ing-list { list-style: none; padding: 0; margin: 0; }
+.ing-list li {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.ing-list li:last-child { border-bottom: 0; }
+.ing-list .qty { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.story { background: #fdf6ee; border-left: 3px solid var(--accent); padding: 12px 14px; border-radius: 0 10px 10px 0; font-style: italic; }
+
+/* ---------- Heti menü ---------- */
+.week-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.week-nav .label { flex: 1; text-align: center; font-weight: 650; }
+.day { margin-bottom: 10px; }
+.day-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.day-head .d { font-weight: 650; }
+.day-head .n { font-size: 12px; color: var(--muted); }
+.meal-slot { display: flex; gap: 8px; align-items: center; padding: 8px 0; }
+.meal-slot .mt { width: 62px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+.meal-slot .rc { flex: 1; }
+.meal-slot .empty { color: var(--muted); font-style: italic; font-size: 14px; }
+
+/* ---------- Bevásárlólista ---------- */
+.shop-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.shop-item:last-child { border-bottom: 0; }
+.shop-item input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.shop-item .nm { flex: 1; }
+.shop-item.done .nm { text-decoration: line-through; color: var(--muted); }
+.shop-item .q { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.shop-item .rm { border: 0; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+
+/* Alapértelmezett ételtípus-kép a receptnézetben */
+.detail-default {
+  display: flex; justify-content: center; padding: 6px 0 14px;
+}
+.detail-default img { width: 96px; height: 96px; border-radius: 16px; }
+
+/* ---------- Képek a recepten: thumbnailsáv ---------- */
+.photo-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; margin-bottom: 8px; }
+.photo-strip .photo-thumb {
+  flex: 0 0 auto; width: 76px; height: 76px; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--line); background: var(--accent-soft); padding: 0; cursor: pointer;
+}
+.photo-strip .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-strip .photo-thumb:active { transform: scale(.96); }
+.viewer img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; display: block; background: #000; }
+.viewer-nav { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+.viewer-nav button {
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line);
+  background: #fff; font-size: 20px; line-height: 1; cursor: pointer; color: var(--text);
+}
+.viewer-nav button:disabled { opacity: .35; }
+
+/* ---------- Képek feltöltése a szerkesztőben ---------- */
+.photo-edit-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.photo-edit-item { position: relative; width: 84px; height: 84px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.photo-edit-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-edit-item .rm {
+  position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; border-radius: 50%;
+  border: 0; background: rgba(255,255,255,.92); color: var(--danger); font-size: 13px; cursor: pointer;
+}
+
+/* ---------- Üres állapot ---------- */
+.empty-state { text-align: center; padding: 40px 20px; color: var(--muted); }
+.empty-state .big { font-size: 38px; margin-bottom: 10px; }
+
+/* ---------- Töltés ---------- */
+.spinner {
+  width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.4);
+  border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite;
+  display: inline-block; margin-right: 8px; vertical-align: -3px; flex: none;
+}
+.spinner.dark { border-color: rgba(43,37,33,.25); border-top-color: var(--accent); }
+.btn .spinner { margin-right: 8px; }
+.btn.primary .spinner { border-color: rgba(255,255,255,.4); border-top-color: #fff; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 20px; justify-content: center; }
+/* A betöltés-jelző pörgője világos háttéren is látszódjon */
+.loading .spinner { border-color: rgba(43,37,33,.2); border-top-color: var(--accent); }
+
+
+/* ---------- Főzés mód ---------- */
+.cook { position: fixed; inset: 0; background: var(--bg); z-index: 70; overflow-y: auto; display: none; padding: 20px 18px 60px; }
+.cook.open { display: block; }
+.cook h1 { font-size: 26px; }
+.cook .step { font-size: 19px; line-height: 1.55; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.cook .ing-list li { font-size: 18px; }
+.cook .ing-list input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
+.cook .ing-list li.ticked { opacity: .45; text-decoration: line-through; }
+
+/* ================= Új megjelenés (2.5) ================= */
+:root {
+  --bg: #faf6f1; --card: #fff; --ink: #231d19; --muted: #85786e; --line: #eee4d9;
+  --accent: #c2522f; --primary: #c2522f; --accent-soft: #fbe9e1; --radius: 20px;
+  --shadow: 0 1px 2px rgba(35,29,25,.05), 0 8px 24px -8px rgba(35,29,25,.14);
+  --serif: ui-serif, "Iowan Old Style", Georgia, "Times New Roman", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #171310; --card: #221c18; --ink: #f3ebe4; --muted: #a39489; --line: #342b25;
+    --accent: #e8714a; --primary: #e8714a; --accent-soft: #3a2a22; --shadow: 0 8px 24px -8px rgba(0,0,0,.6); }
+  .topbar { background: rgba(23,19,16,.85) !important; }
+  nav.bottom { background: rgba(34,28,24,.88) !important; }
+  .chip.grey { background: #2e2621; }
+  .btn.danger { background: #3a2220; border-color: #5a312d; }
+  .fav { background: rgba(34,28,24,.9); }
+}
+body { -webkit-font-smoothing: antialiased; }
+h1, h2, .brand, .recipe-card .name { font-family: var(--serif); }
+.brand { font-size: 22px; font-weight: 700; }
+.topbar { background: rgba(250,246,241,.85); border-bottom-color: transparent; }
+.search { border-radius: 16px; padding: 12px 16px; border-color: transparent; }
+.search:focus-within { border-color: var(--accent); }
+.recipe-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 700px) { .recipe-grid { grid-template-columns: repeat(3, 1fr); gap: 16px; } }
+.recipe-card { margin: 0; border: 0; transition: transform .15s ease, box-shadow .15s ease; content-visibility: auto; contain-intrinsic-size: 260px; }
+.recipe-card:active { transform: scale(.975); }
+.recipe-card .thumb { order: -1; align-self: stretch; width: auto; height: auto; aspect-ratio: 4 / 3; margin: 0; border-radius: 0; }
+.recipe-card .body { padding: 10px 12px 14px; }
+.recipe-card .name { font-size: 15.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; }
+.chip { padding: 3px 9px; font-size: 11.5px; }
+.btn { border-radius: 14px; }
+.btn.primary { box-shadow: 0 6px 16px -6px var(--accent); }
+nav.bottom { background: rgba(255,255,255,.85); border-top-color: transparent; box-shadow: 0 -6px 24px -10px rgba(35,29,25,.18); }
+nav.bottom button { transition: color .15s ease; }
+nav.bottom button.active .ico { transform: translateY(-1px) scale(1.12); }
+.sk .thumb, .sk-line { background: linear-gradient(90deg, var(--line) 25%, var(--accent-soft) 50%, var(--line) 75%); background-size: 200% 100%; animation: sk 1.2s linear infinite; }
+.sk-line { height: 12px; border-radius: 6px; margin: 6px 0; } .sk-line.s { width: 60%; }
+@keyframes sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition: none !important; } }
+.filepick { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.filepick-name { font-size: 13px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav.bottom button { min-width: 0; font-size: 10.5px; white-space: nowrap; }
+nav.bottom .ico { transition: transform .15s ease; }
+nav.bottom .nav-new { color: var(--ink); }
+nav.bottom .nav-new .ico { width: 38px; height: 38px; margin-top: -10px; border-radius: 14px; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 24px; font-weight: 400; box-shadow: 0 8px 18px -6px var(--accent); }
+nav.bottom .nav-new:active .ico { transform: scale(.92); }
+nav.bottom button:not(.nav-new) .ico { width: 54px; height: 28px; display: grid; place-items: center; border-radius: 14px; transition: background .2s ease, transform .15s ease; }
+nav.bottom button.active:not(.nav-new) .ico { background: var(--accent-soft); }
+nav.bottom button.active { font-weight: 700; }
+.pv { position: fixed; inset: 0; z-index: 900; background: rgba(10,8,7,.94); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: env(safe-area-inset-top, 0px) 12px env(safe-area-inset-bottom, 0px); touch-action: pan-y; }
+.pv[hidden] { display: none; }
+.pv img { max-width: 100%; max-height: 78vh; object-fit: contain; border-radius: 10px; }
+.pv-x { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 14px; width: 44px; height: 44px; border: 0; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font-size: 20px; cursor: pointer; }
+.pv-nav { display: flex; align-items: center; gap: 22px; margin-top: 16px; color: #fff; font-size: 14px; }
+.pv-nav[hidden] { display: none; }
+.pv-nav button { width: 44px; height: 44px; border: 0; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font-size: 24px; cursor: pointer; }
+.pv-nav button:disabled { opacity: .3; }
+</style>
+</head>
+<body>
+
+<!-- ================= FEJLÉC ================= -->
+<header class="topbar">
+  <div class="topbar-row">
+    <button class="btn small ghost topbar-back" id="btnBack" title="Vissza" aria-label="Vissza">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="brand">Recept<span>jeink</span></div>
+    <button class="btn small ghost" id="btnSettings" title="Beállítások">⚙️</button>
+  </div>
+</header>
+
+<main>
+  <div class="banner" id="banner"></div>
+
+  <!-- ========== 1. RECEPTEK ========== -->
+  <section class="view active" id="view-recipes">
+    <div class="search" style="margin-bottom:12px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="text" id="searchInput" placeholder="Keresés név szerint…" autocomplete="off">
+    </div>
+
+    <!-- 1. mező: étel típusa -->
+    <div class="filter-box">
+      <div class="filter-box-head"><span>Étel típusa</span></div>
+      <div class="filter-chips" id="typeFilters"></div>
+    </div>
+
+    <!-- 2. mező: hozzávalók (a 🥕 gombbal nyitható/zárható) -->
+    <div class="filter-box" id="ingPanel" hidden>
+      <div class="filter-box-head">
+        <span>Hozzávalók</span>
+        <button class="btn small ghost" id="ingClear" hidden>Törlés</button>
+      </div>
+      <div id="pantryPicker"></div>
+    </div>
+
+    <div class="recipe-grid" id="recipeGrid"></div>
+  </section>
+
+  <!-- ========== 3. HETI MENÜ ========== -->
+  <section class="view" id="view-menu">
+    <h1>Heti menü</h1>
+    <div class="week-nav">
+      <button class="btn small" id="weekPrev">‹</button>
+      <div class="label" id="weekLabel">—</div>
+      <button class="btn small" id="weekNext">›</button>
+    </div>
+    <div class="btn-row" style="margin-bottom:14px">
+      <button class="btn small" id="btnCopyWeek">Hét másolása</button>
+      <button class="btn small primary" id="btnShopFromWeek">Bevásárlólista a hétből</button>
+    </div>
+    <div id="menuDays"></div>
+  </section>
+
+  <!-- ========== 4. BEVÁSÁRLÓLISTA ========== -->
+  <section class="view" id="view-shopping">
+    <h1>Bevásárlólista</h1>
+    <div id="shopLists"></div>
+    <div id="shopDetail"></div>
+  </section>
+</main>
+
+<!-- ================= ALSÓ NAVIGÁCIÓ ================= -->
+<nav class="bottom">
+  <button class="active" data-view="recipes"><span class="ico">🍲</span>Receptek</button>
+  <button id="btnIngFilter"><span class="ico">🥕</span>Hozzávalók</button>
+  <button id="btnNewRecipe" class="nav-new"><span class="ico">+</span>Új recept</button>
+  <button data-view="menu"><span class="ico">📅</span>Heti menü</button>
+  <button data-view="shopping"><span class="ico">🛒</span>Bevásárlás</button>
+</nav>
+
+<div id="toast"></div>
+<div id="errorBox" class="error-box" hidden>
+  <div class="error-box-head">
+    <strong id="errorTitle">Hiba</strong>
+    <button type="button" id="errorClose" aria-label="Bezárás">✕</button>
+  </div>
+  <div id="errorBody" class="error-box-body"></div>
+  <button type="button" class="btn small" id="errorCopy">Szöveg másolása</button>
+</div>
+
+
+<!-- ================= MODÁLIS ================= -->
+<div class="sheet" id="sheet">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="sheetTitle">—</h2>
+      <button class="x" id="sheetClose" title="Bezárás">✕</button>
+    </div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- ================= KÉPNÉZEGETŐ (a modális fölött) ================= -->
+<div class="pv" id="photoViewer" hidden>
+  <button class="pv-x" id="pvClose" title="Bezárás" aria-label="Bezárás">✕</button>
+  <img id="pvImg" alt="">
+  <div class="pv-nav" id="pvNav">
+    <button id="pvPrev" aria-label="Előző">‹</button>
+    <span id="pvCount"></span>
+    <button id="pvNext" aria-label="Következő">›</button>
+  </div>
+</div>
+
+<!-- ================= FŐZÉS MÓD ================= -->
+<div class="cook" id="cookMode">
+  <div class="btn-row" style="margin-bottom:14px">
+    <button class="btn small" id="cookClose">← Vissza</button>
+  </div>
+  <div id="cookBody"></div>
+</div>
+
+<script>
+/* =====================================================================
+   Receptjeink 2.1 — frontend
+   ===================================================================== */
+
+/* ---------- Étel típusok ---------- */
+var DISH_TYPE_ORDER = ['Főétel', 'Leves', 'Desszert', 'Saláta', 'Köret', 'Reggeli', 'Sütemény', 'Ital', 'Befőtt', 'Egyéb'];
+
+function dishTypeOptions(current) {
+  var cur = (current || '').trim();
+  var opts = '<option value="">— nincs megadva —</option>';
+  var list = DISH_TYPE_ORDER.slice();
+  if (cur && list.indexOf(cur) === -1) list.unshift(cur);
+  list.forEach(function (t) {
+    opts += '<option value="' + esc(t) + '"' + (t === cur ? ' selected' : '') + '>' + esc(t) + '</option>';
+  });
+  return opts;
+}
+
+/** Ékezet nélküli, kisbetűs alak a kereséshez. */
+function foldAccents(str) {
+  return String(str == null ? '' : str)
+    .toLowerCase()
+    .replace(/[áàâäã]/g, 'a')
+    .replace(/[éèêë]/g, 'e')
+    .replace(/[íìîï]/g, 'i')
+    .replace(/[óòôöõő]/g, 'o')
+    .replace(/[úùûüű]/g, 'u')
+    .replace(/[ç]/g, 'c')
+    .replace(/[ñ]/g, 'n')
+    .replace(/[ýÿ]/g, 'y');
+}
+
+/* =====================================================================
+   RECEPT SZERKESZTÉSE
+   ===================================================================== */
+
+/**
+ * Szerkesztő űrlap a receptnézetből. Ugyanazt a mezőkészletet használja,
+ * mint a jóváhagyó ablak, de itt a mentés a receptre mutat (updateRecipe).
+ */
+function openRecipeEdit(r) {
+  var ingredients = (r.ingredients || []).map(function (i) { return { v: i }; });
+  var steps = (r.instructions || []).map(function (s) { return { text: s.text || '' }; });
+  var servings = r.servings || 4;
+
+  openSheet('Recept szerkesztése', editorHtml(r, ingredients, steps, servings));
+
+  bindEditor(r, ingredients, steps, function (payload) {
+    return api('updateRecipe', payload).then(function (updated) {
+      closeSheet();
+      toast('Recept mentve.');
+      if (state.recipes.length) loadRecipes();
+      if (updated && updated.recipeId) renderRecipeDetail(updated);
+      return updated;
+    });
+  });
+}
+
+/**
+ * A szerkesztő közös váza. A jóváhagyó ablak is ezt használja (a mentés
+ * hívása tér el). Minden mező a szerkesztett adatot írja vissza.
+ */
+function editorHtml(r, ingredients, steps, servings) {
+  return '' +
+    '<label class="field"><span>Recept neve</span>' +
+      '<input type="text" id="edName" value="' + esc(r.name || '') + '"></label>' +
+    '<div class="grid2">' +
+      '<label class="field"><span>Étel típusa</span>' +
+        '<select id="edDishType">' + dishTypeOptions(r.dishType) + '</select></label>' +
+      '<label class="field"><span>Adag</span>' +
+        '<input type="number" id="edServings" min="1" max="99" value="' + esc(String(servings)) + '"></label>' +
+    '</div>' +
+    '<div class="grid3">' +
+      '<label class="field"><span>Előkészítés (perc)</span>' +
+        '<input type="number" id="edPrep" min="0" value="' + (r.prepTime == null ? '' : r.prepTime) + '"></label>' +
+      '<label class="field"><span>Főzés/sütés (perc)</span>' +
+        '<input type="number" id="edCook" min="0" value="' + (r.cookTime == null ? '' : r.cookTime) + '"></label>' +
+      '<label class="field"><span>Összesen (perc)</span>' +
+        '<input type="number" id="edTotal" min="0" value="' + (r.totalTime == null ? '' : r.totalTime) + '"></label>' +
+    '</div>' +
+    '<div class="card tight" style="margin-bottom:12px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+        '<b style="font-size:15px">Hozzávalók</b>' +
+        '<button class="btn small" id="edAddIng">+ Sor</button>' +
+      '</div>' +
+      '<div id="edIngRows"></div>' +
+    '</div>' +
+    '<div class="card tight" style="margin-bottom:12px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+        '<b style="font-size:15px">Elkészítés</b>' +
+        '<button class="btn small" id="edAddStep">+ Lépés</button>' +
+      '</div>' +
+      '<div id="edStepRows"></div>' +
+    '</div>' +
+    '<div class="card tight" style="margin-bottom:12px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+        '<b style="font-size:15px">Képek a recepten</b>' +
+        '<button class="btn small" id="edAddPhoto">+ Kép</button>' +
+      '</div>' +
+      '<div id="edPhotoList"></div>' +
+      '<input type="file" id="edPhotoInput" accept="image/jpeg,image/png,image/webp" multiple hidden>' +
+      '<p style="font-size:12.5px;color:var(--muted);margin-top:6px">A lista első képe lesz a borító a főoldalon.</p>' +
+    '</div>' +
+    '<label class="field"><span>Megjegyzés</span>' +
+      '<textarea id="edNotes" rows="3">' + esc(r.notes || '') + '</textarea></label>' +
+    '<button class="btn primary block" id="edSave" style="margin-top:10px">Mentés</button>';
+}
+
+function bindEditor(r, ingredients, steps, doSave) {
+  function renderIng() {
+    if (!$('#edIngRows')) return;
+    $('#edIngRows').innerHTML = ingredients.map(function (item, idx) {
+      var i = item.v;
+      return '<div class="ed-row" data-i="' + idx + '">' +
+        '<input type="text" class="ed-name" value="' + esc(i.originalName || '') + '" placeholder="Hozzávaló">' +
+        '<input type="text" class="ed-qty" value="' + esc(i.quantityText || (i.quantityValue == null ? '' : String(i.quantityValue))) + '" placeholder="Mennyiség">' +
+        '<input type="text" class="ed-unit" value="' + esc(i.unit || '') + '" placeholder="Egység">' +
+        '<button class="rm" title="Törlés">✕</button>' +
+      '</div>';
+    }).join('') || '<p style="font-size:13px;color:var(--muted)">Még nincs hozzávaló.</p>';
+
+    $all('#edIngRows .ed-row').forEach(function (row) {
+      var idx = parseInt(row.dataset.i, 10);
+      row.querySelector('.ed-name').oninput = function () { ingredients[idx].v.originalName = this.value; };
+      row.querySelector('.ed-qty').oninput = function () {
+        var v = this.value.trim();
+        var num = v.replace(',', '.');
+        ingredients[idx].v.quantityText = v;
+        ingredients[idx].v.quantityValue = (num && !isNaN(Number(num))) ? Number(num) : null;
+      };
+      row.querySelector('.ed-unit').oninput = function () { ingredients[idx].v.unit = this.value; };
+      row.querySelector('.rm').onclick = function () { ingredients.splice(idx, 1); renderIng(); };
+    });
+  }
+
+  function renderSteps() {
+    if (!$('#edStepRows')) return;
+    $('#edStepRows').innerHTML = steps.map(function (s, idx) {
+      return '<div class="ed-step" data-i="' + idx + '">' +
+        '<span class="n">' + (idx + 1) + '.</span>' +
+        '<textarea rows="2">' + esc(s.text || '') + '</textarea>' +
+        '<button class="rm" title="Törlés">✕</button>' +
+      '</div>';
+    }).join('') || '<p style="font-size:13px;color:var(--muted)">Még nincs lépés.</p>';
+
+    $all('#edStepRows .ed-step').forEach(function (row) {
+      var idx = parseInt(row.dataset.i, 10);
+      row.querySelector('textarea').oninput = function () { steps[idx].text = this.value; };
+      row.querySelector('.rm').onclick = function () { steps.splice(idx, 1); renderSteps(); };
+    });
+  }
+
+  renderIng();
+  renderSteps();
+
+  $('#edAddIng').onclick = function () {
+    ingredients.push({ v: { originalName: '', quantityValue: null, quantityText: '', unit: '' } });
+    renderIng();
+  };
+  $('#edAddStep').onclick = function () {
+    steps.push({ text: '' });
+    renderSteps();
+  };
+
+  $('#edSave').onclick = function () {
+    var btn = this;
+    var name = $('#edName').value.trim();
+    if (!name) { toast('A recept nevének kitöltése kötelező.'); return; }
+
+    var payload = {
+      recipeId: r.recipeId,
+      name: name,
+      dishType: $('#edDishType').value,
+      servings: parseInt($('#edServings').value, 10) || null,
+      prepTime: $('#edPrep').value === '' ? null : parseInt($('#edPrep').value, 10),
+      cookTime: $('#edCook').value === '' ? null : parseInt($('#edCook').value, 10),
+      totalTime: $('#edTotal').value === '' ? null : parseInt($('#edTotal').value, 10),
+      notes: $('#edNotes').value,
+      ingredients: ingredients.map(function (item, idx) {
+        var i = item.v;
+        return {
+          originalName: i.originalName,
+          canonicalName: i.canonicalName || i.originalName,
+          quantityValue: i.quantityValue,
+          quantityText: i.quantityText || '',
+          unit: i.unit || '',
+          optional: !!i.isOptional,
+          toast: !!i.isToTaste,
+          sortOrder: idx + 1
+        };
+      }).filter(function (i) { return i.originalName.trim(); }),
+      instructions: steps
+        .map(function (s, idx) { return { step: idx + 1, text: (s.text || '').trim() }; })
+        .filter(function (s) { return s.text; })
+    };
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Mentés…';
+    Promise.resolve(doSave(payload))
+      .catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = 'Mentés';
+        showError('A mentés nem sikerült', (e && e.message) || 'Ismeretlen hiba.');
+      });
+  };
+
+  /* --- Képek: feltöltés, törlés --- */
+  function renderPhotos() {
+    if (!$('#edPhotoList')) return;
+    var photos = r.photos || [];
+    $('#edPhotoList').innerHTML = photos.length
+      ? '<div class="photo-edit-grid">' + photos.map(function (p, idx) {
+          return '<div class="photo-edit-item" data-p="' + idx + '">' +
+            '<img src="' + esc(imageUrl(p.driveFileId)) + '" alt="">' +
+            '<button class="rm" title="Kép törlése">✕</button>' +
+          '</div>';
+        }).join('') + '</div>'
+      : '<p style="font-size:13px;color:var(--muted)">Még nincs kép. A „+ Kép” gombbal tölthetsz fel.</p>';
+
+    $all('#edPhotoList .photo-edit-item').forEach(function (box) {
+      var idx = parseInt(box.dataset.p, 10);
+      box.querySelector('.rm').onclick = function () {
+        var p = (r.photos || [])[idx];
+        if (!p) return;
+        askConfirm('Kép törlése', 'Biztosan törlöd ezt a képet a receptről?', 'Törlés').then(function (ok) {
+          if (!ok) return;
+          api('deletePhoto', { photoId: p.photoId })
+            .then(function () {
+              r.photos = (r.photos || []).filter(function (x) { return x.photoId !== p.photoId; });
+              renderPhotos();
+              toast('Kép törölve.');
+            })
+            .catch(function (e) { showError('A kép törlése nem sikerült', e.message); });
+        });
+      };
+    });
+  }
+
+  if ($('#edAddPhoto') && $('#edPhotoInput')) {
+    $('#edAddPhoto').onclick = function () { $('#edPhotoInput').click(); };
+    $('#edPhotoInput').onchange = function () {
+      var files = Array.prototype.slice.call(this.files || []);
+      if (!files.length) return;
+      var btn = $('#edAddPhoto');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Töltés…';
+      var chain = Promise.resolve();
+      files.forEach(function (f) {
+        chain = chain.then(function () {
+          return uploadRecipePhoto(r.recipeId, f).then(function (up) {
+            r.photos = r.photos || [];
+            r.photos.push({ photoId: up.photoId, driveFileId: up.fileId, fileName: up.fileName, photoType: 'FOOD' });
+          });
+        });
+      });
+      chain.then(function () {
+        btn.disabled = false;
+        btn.textContent = '+ Kép';
+        $('#edPhotoInput').value = '';
+        renderPhotos();
+        loadRecipes();
+        toast('Kép feltöltve.');
+      }).catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = '+ Kép';
+        showError('A kép feltöltése nem sikerült', e.message);
+      });
+    };
+  }
+  renderPhotos();
+}
+
+/* ---------- Konfiguráció ---------- */
+var API_URL = '';       // üresen hagyva a saját Apps Script URL-jét használja
+var APP_API_KEY = '';   // a közös családi kulcs (ugyanaz, mint a Script Propertiesben)
+
+var SCRIPT_URL = API_URL || (typeof google !== 'undefined' && google.script && google.script.run
+  ? '' : '');
+
+var state = {
+  view: 'recipes',
+  prevView: '',
+  recipes: [],
+  filtered: [],
+  searchQuery: '',
+  dishType: '',
+  dishTypes: [],
+  loading: {},
+  pantry: [],
+  weekStart: mondayOf(new Date()),
+  menu: { items: [] },
+  shoppingLists: [],
+  activeListId: null,
+  pickedLists: [],
+  ingredients: [],
+  ingFilterActive: [],
+  settings: {}
+};
+
+/* ---------- API réteg ---------- */
+/*
+ * Két csatorna:
+ *   1. google.script.run — ez a megbízható út, ha a felület az Apps Scriptből
+ *      (HtmlService) töltődik be. Nincs CORS, nincs átirányítás, nincs kulcs.
+ *   2. fetch — külső hoszting esetén (pl. GitHub Pages). Az Apps Script
+ *      átirányít a googleusercontent.com-ra; a választ a redirect: 'follow'
+ *      után olvassuk, a nem-JSON választ pedig érthető hibává alakítjuk.
+ */
+var USE_GAS_RUNNER = (typeof google !== 'undefined' && google.script && google.script.run);
+
+var RUNNER_ACTIONS = {
+  getRecipes: 'getRecipes', getRecipe: 'getRecipe', createRecipe: 'createRecipe',
+  updateRecipe: 'updateRecipe', deleteRecipe: 'deleteRecipe',
+  toggleFavorite: 'toggleFavorite', approveRecipe: 'approveRecipe',
+  searchRecipes: 'searchRecipes', searchByIngredients: 'searchByIngredients',
+  processRecipe: 'processRecipe', getJobStatus: 'getJobStatus',
+  retryProcessing: 'retryProcessing',
+  uploadFile: 'uploadFile', getFile: 'getFile', deletePhoto: 'deletePhoto',
+  getIngredients: 'getIngredients', getCategories: 'getCategories', getUnits: 'getUnits',
+  getMealPlan: 'getMealPlan', saveMealPlanItem: 'saveMealPlanItem',
+  deleteMealPlanItem: 'deleteMealPlanItem', copyMealPlanWeek: 'copyMealPlanWeek',
+  createShoppingList: 'createShoppingList', getShoppingLists: 'getShoppingLists',
+  getShoppingList: 'getShoppingList', updateShoppingItem: 'updateShoppingItem',
+  addShoppingItem: 'addShoppingItem', deleteShoppingItem: 'deleteShoppingItem',
+  setShoppingListStatus: 'setShoppingListStatus',
+  mergeShoppingLists: 'mergeShoppingLists', getRecipeIngredients: 'getRecipeIngredients',
+  ping: 'ping', bootstrap: 'bootstrap', getSettings: 'getSettings',
+  warmUp: 'warmUp', apiBatch: 'apiBatch'
+};
+
+function apiErrorFrom_(res) {
+  var err = new Error((res && res.error && res.error.message) || 'Hiba történt.');
+  if (res && res.error) err.code = res.error.code;
+  return err;
+}
+
+function apiViaRunner(action, params) {
+  return new Promise(function (resolve, reject) {
+    if (!RUNNER_ACTIONS[action]) { reject(new Error('Ismeretlen művelet: ' + action)); return; }
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.success) resolve(res.data);
+        else reject(apiErrorFrom_(res));
+      })
+      .withFailureHandler(function (err) {
+        reject(new Error((err && err.message) || 'Szerverhiba.'));
+      })
+      .apiCall(action, params || {});
+  });
+}
+
+function apiViaFetch(action, params) {
+  params = params || {};
+  var body = { action: action, apiKey: APP_API_KEY };
+  for (var k in params) body[k] = params[k];
+
+  return fetch(SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body),
+    redirect: 'follow',
+    credentials: 'omit'
+  })
+  .then(function (res) {
+    return res.text().then(function (text) {
+      var data;
+      try { data = JSON.parse(text); }
+      catch (e) {
+        var trimmed = (text || '').trim();
+        var hint = '';
+        if (trimmed.charAt(0) === '<') {
+          hint = ' A válasz egy weboldal volt, nem JSON. Ez szinte mindig azt jelenti, hogy a ' +
+            'webalkalmazás telepítése nem „Bárki” hozzáférésű, vagy rossz az URL (/exec kell, nem /dev).';
+        } else if (trimmed === '') {
+          hint = ' Üres válasz érkezett — ellenőrizd, hogy a webalkalmazás telepítve van-e.';
+        }
+        // Az Apps Script néha üres választ ad vissza, ha a futás túllépte az
+        // időkorlátot. Ilyenkor a művelet a háttérben befejeződhetett.
+        var err = new Error('A szerver nem JSON-t adott vissza (' + res.status + ').' + hint);
+        err.code = 'EMPTY_RESPONSE';
+        throw err;
+      }
+      if (!data.success) throw apiErrorFrom_(data);
+      return data.data;
+    });
+  });
+}
+
+function api(action, params) {
+  if (USE_GAS_RUNNER) return apiViaRunner(action, params);
+  return apiViaFetch(action, params);
+}
+
+/* ---------- Segédek ---------- */
+function $(sel) { return document.querySelector(sel); }
+function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+function esc(s) {
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+/**
+ * Hosszú hibaüzenet megjelenítése. A toast 2,6 másodperc múlva eltűnik,
+ * a diagnosztikai szöveg viszont hosszú — ezt olvashatóan, másolhatóan kell látni.
+ */
+function showError(title, message, extraLines) {
+  var body = String(message || 'Ismeretlen hiba.');
+  if (extraLines && extraLines.length) body += '\n\n' + extraLines.join('\n');
+  $('#errorTitle').textContent = title || 'Hiba';
+  $('#errorBody').textContent = body;
+  $('#errorBox').hidden = false;
+  $('#errorBox')._text = body;
+}
+function hideError() { $('#errorBox').hidden = true; }
+$('#errorClose').onclick = hideError;
+$('#errorCopy').onclick = function () {
+  var text = $('#errorBox')._text || '';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast('Szöveg a vágólapon.'); },
+      function () { toast('A másolás nem sikerült.'); });
+  } else {
+    toast('A másolás nem támogatott ebben a böngészőben.');
+  }
+};
+
+function toast(msg, ms) {
+  var t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function () { t.classList.remove('show'); }, ms || 2600);
+}
+function banner(text, kind) {
+  var b = $('#banner');
+  if (!text) { b.className = 'banner'; return; }
+  b.className = 'banner show ' + (kind || 'info');
+  b.textContent = text;
+}
+function mondayOf(d) {
+  var x = new Date(d.getTime());
+  var day = (x.getDay() + 6) % 7; // hétfő = 0
+  x.setDate(x.getDate() - day);
+  return x;
+}
+function isoDate(d) {
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+function pad(n) { return n < 10 ? '0' + n : String(n); }
+/** "ÉÉÉÉ-HH-NN" -> Date (helyi idő, délben, hogy ne csússzon el a nyári idő). */
+function parseIso(str) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ''));
+  if (!m) return new Date();
+  return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10), 12, 0, 0);
+}
+/** Egy ISO dátumot tartalmazó hét hétfője, ISO alakban. */
+function mondayOfIso(str) {
+  return isoDate(mondayOf(parseIso(str)));
+}
+var HU_MONTHS = ['január', 'február', 'március', 'április', 'május', 'június',
+  'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];
+function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+function huDate(d) {
+  var names = ['vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat'];
+  var months = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+  return names[d.getDay()] + ', ' + d.getDate() + '. ' + months[d.getMonth()];
+}
+function formatMinutes(m) {
+  if (m === null || m === undefined) return '';
+  if (m < 60) return m + ' perc';
+  var h = Math.floor(m / 60), r = m % 60;
+  return h + ' ó' + (r ? ' ' + r + ' p' : '');
+}
+/**
+ * A hozzávaló mennyisége a receptnézetben: szám + mértékegység.
+ * Ha a szerver kész címkét ad (quantityLabel), azt használjuk.
+ */
+function formatQty(item) {
+  if (!item) return '';
+  if (item.quantityLabel) return String(item.quantityLabel);
+
+  var qv = item.quantityValue;
+  if (qv === undefined || qv === null || qv === '') qv = item.quantity;
+  var unit = (item.unit || '').trim();
+  var text = (item.quantityText || '').trim();
+
+  if (qv !== null && qv !== undefined && qv !== '' && !isNaN(Number(qv))) {
+    var n = Math.round(Number(qv) * 100) / 100;
+    return String(n) + (unit ? ' ' + unit : '');
+  }
+  if (text) return text;
+  return unit;
+}
+/** Kép URL a Drive-ról (a fotók megosztása „birtokló link" módban van). */
+function imageUrl(fileId, size) {
+  return fileId ? ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(fileId) + '&sz=w' + (size || 600)) : '';
+}
+
+/* ---------- Modális ---------- */
+/**
+ * Az ablak megnyitása. A body teljes cseréje miatt a korábbi elemekre
+ * kötött kezelők elszállnak — ezért minden nyitáskor újra kell kötni őket.
+ */
+function clearSheetHandlers() {
+  var body = $('#sheetBody');
+  if (!body) return;
+  var nodes = body.querySelectorAll('button, input, select, textarea');
+  for (var i = 0; i < nodes.length; i++) {
+    nodes[i].onclick = null;
+    nodes[i].oninput = null;
+    nodes[i].onchange = null;
+    nodes[i].onkeydown = null;
+  }
+}
+
+function openSheet(title, html) {
+  clearSheetHandlers();
+  $('#sheetTitle').textContent = title;
+  $('#sheetBody').innerHTML = html;
+  $('#sheet').classList.add('open');
+}
+function closeSheet() {
+  $('#sheet').classList.remove('open');
+  // A jóváhagyás visszajelzése csak most, az ablak bezárása után jelenik meg.
+  if (pendingToast) {
+    var msg = pendingToast;
+    pendingToast = '';
+    setTimeout(function () { toast(msg); }, 120);
+  }
+}
+$('#sheetClose').onclick = closeSheet;
+
+/**
+ * Vissza gomb a fejlécben: az előző képernyőre visz.
+ * Sorrend: nyitott ablak -> bezárás; korábbi nézet -> oda vissza;
+ * egyébként a Receptek nézet.
+ */
+function goBack() {
+  if (!$('#photoViewer').hidden) { closePhotoViewer(); return; }
+  if ($('#sheet').classList.contains('open')) { closeSheet(); return; }
+  var prev = state.prevView;
+  if (prev && prev !== state.view) {
+    switchView(prev);
+    state.prevView = '';
+    return;
+  }
+  if (state.view !== 'recipes') { switchView('recipes'); return; }
+  // Ha már a főnézeten vagyunk, a böngésző előzményeibe lépünk vissza.
+  if (window.history && window.history.length > 1) window.history.back();
+}
+$('#btnBack').onclick = goBack;
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') {
+    if (!$('#photoViewer').hidden) closePhotoViewer();
+    else if ($('#sheet').classList.contains('open')) closeSheet();
+  }
+});
+$('#sheet').onclick = function (e) { if (e.target === $('#sheet')) closeSheet(); };
+
+/**
+ * Saját megerősítő ablak a böngésző confirm()-ja helyett.
+ * Az Apps Script oldal beágyazva fut (googleusercontent.com), ezért a
+ * beépített confirm() egy idegen, angol gombos ablakot dob fel.
+ * Visszatérés: Promise<boolean>
+ */
+function askConfirm(title, message, okLabel) {
+  return new Promise(function (resolve) {
+    var host = document.createElement('div');
+    host.className = 'sheet confirm-sheet open';
+    host.innerHTML =
+      '<div class="sheet-inner confirm-inner">' +
+        '<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' +
+        '<p>' + esc(message) + '</p>' +
+        '<div class="btn-row">' +
+          '<button class="btn" data-answer="0">Mégsem</button>' +
+          '<button class="btn primary" data-answer="1">' + esc(okLabel || 'Törlés') + '</button>' +
+        '</div>' +
+      '</div>';
+    function done(answer) {
+      host.remove();
+      document.removeEventListener('keydown', onKey);
+      resolve(answer);
+    }
+    function onKey(e) { if (e.key === 'Escape') done(false); }
+    host.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-answer]');
+      if (b) { done(b.dataset.answer === '1'); return; }
+      if (e.target === host) done(false);
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(host);
+    var okBtn = host.querySelector('[data-answer="1"]');
+    if (okBtn) okBtn.focus();
+  });
+}
+
+/* ---------- Navigáció ---------- */
+/**
+ * A jóváhagyás után a pop-up csak akkor jelenik meg, amikor az ellenőrző ablak
+ * már bezárult — különben a felhasználó nem látja, mi történt a recepttel.
+ */
+var pendingToast = '';
+
+/* ---------- Betöltésjelző (a felhasználó lássa, hogy történik valami) ---------- */
+function busy(key, on, label) {
+  state.loading[key] = !!on;
+  var el = document.querySelector('[data-busy="' + key + '"]');
+  if (!el) return;
+  if (on) {
+    el.classList.add('busy');
+    el.setAttribute('aria-busy', 'true');
+    el.innerHTML = '<span class="spinner"></span>' + (label || 'Betöltés…');
+    el.disabled = true;
+  } else {
+    el.classList.remove('busy');
+    el.removeAttribute('aria-busy');
+    el.disabled = false;
+  }
+}
+
+/* Az alsó menüben mindig pontosan egy elem aktív: Receptek, Hozzávalók, Heti menü vagy Bevásárlás. */
+function syncNav_() {
+  var ing = state.view === 'recipes' && !!state.ingMode;
+  $all('nav.bottom button[data-view]').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.view === state.view && !(ing && b.dataset.view === 'recipes'));
+  });
+  var ib = $('#btnIngFilter');
+  if (ib) ib.classList.toggle('active', ing);
+}
+/* Hozzávalók-mód be/ki: bekapcsolva látszik a hozzávaló-mező és érvényes a szűrés. */
+function setIngMode_(on) {
+  state.ingMode = !!on;
+  var p = $('#ingPanel');
+  if (p) p.hidden = !on;
+  syncNav_();
+  renderRecipes();
+}
+function switchView(name) {
+  if (name !== state.view) state.prevView = state.view;
+  state.view = name;
+  $all('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + name); });
+  syncNav_();
+  window.scrollTo(0, 0);
+  if (name === 'menu') loadMenu();
+  if (name === 'shopping') loadShoppingLists();
+  if (name === 'recipes' && state.recipes.length === 0) loadRecipes();
+  if (name === 'recipes') mountIngredientFilter();
+}
+$all('nav.bottom button[data-view]').forEach(function (b) {
+  b.onclick = function () {
+    if (b.dataset.view === 'recipes' && state.ingMode) setIngMode_(false);
+    switchView(b.dataset.view);
+  };
+});
+
+/* =====================================================================
+   RECEPTEK
+   ===================================================================== */
+var RECIPE_CACHE_KEY = 'receptjeink_recipes_v2';
+var lastRecipesRaw_ = '';
+function applyRecipeData_(data) {
+  state.recipes = (data.recipes || []).filter(function (r) { return r.aiStatus === 'APPROVED'; });
+  if (data.ingredients && data.ingredients.length) state.ingredients = data.ingredients.slice();
+  buildTypeFilters();
+  renderRecipes();
+  mountIngredientFilter(true);
+}
+function skeletonCards_(n) {
+  var s = '';
+  for (var i = 0; i < n; i++) s += '<div class="card recipe-card sk"><div class="thumb"></div><div class="body"><div class="sk-line"></div><div class="sk-line s"></div></div></div>';
+  return s;
+}
+/* Gyorsítótár-első betöltés: az előző állapot azonnal látszik, a friss adat háttérben érkezik. */
+function loadRecipes() {
+  if (!state.recipes.length && !lastRecipesRaw_) {
+    try {
+      var c = localStorage.getItem(RECIPE_CACHE_KEY);
+      if (c) { applyRecipeData_(JSON.parse(c)); lastRecipesRaw_ = c; }
+    } catch (e) { lastRecipesRaw_ = ''; }
+  }
+  if (!$('#recipeGrid').children.length) $('#recipeGrid').innerHTML = skeletonCards_(6);
+  return api('getRecipes')
+    .then(function (data) {
+      var raw = JSON.stringify(data);
+      if (raw === lastRecipesRaw_) return;
+      lastRecipesRaw_ = raw;
+      try { localStorage.setItem(RECIPE_CACHE_KEY, raw); } catch (e) {}
+      applyRecipeData_(data);
+      if (!state.ingredients.length) return ensureIngredients().then(function () { mountIngredientFilter(true); });
+    })
+    .catch(function (e) {
+      if (!state.recipes.length) $('#recipeGrid').innerHTML = '';
+      banner('Nem sikerült betölteni a recepteket: ' + e.message, 'error');
+    });
+}
+
+/**
+ * A kártyán megjelenő kép: a recept saját képe (nem az AI-hoz feltöltött).
+ */
+function recipeCoverUrl(r) {
+  if (r && r.coverPhotoId) return imageUrl(r.coverPhotoId, 480);
+  var photos = (r && r.photos) || [];
+  return photos.length ? imageUrl(photos[0].driveFileId) : '';
+}
+
+/**
+ * A hozzávalók betöltése egyszer, utána a böngészőben marad.
+ * A szerver a recept-hozzávaló táblából adja; ha valamiért üres jön vissza,
+ * akkor a már betöltött receptekből pótoljuk.
+ */
+function ensureIngredients() {
+  if (state.ingredients.length) return Promise.resolve(state.ingredients);
+  if (state.ingredientsLoading) return state.ingredientsLoading;
+
+  state.ingredientsLoading = api('getRecipeIngredients')
+    .then(function (data) {
+      state.ingredients = (data && data.ingredients ? data.ingredients : []).slice();
+      return state.ingredients;
+    })
+    .catch(function (e) {
+      state.ingredients = [];
+      return state.ingredients;
+    })
+    .then(function (list) {
+      state.ingredientsLoading = null;
+      if (!list.length) collectIngredientsFromRecipes();
+      return state.ingredients;
+    });
+  return state.ingredientsLoading;
+}
+
+/**
+ * Tartalék: a hozzávalók összegyűjtése a már betöltött receptekből.
+ * Így akkor sem marad üres a lista, ha a szerver nem ad adatot.
+ */
+function collectIngredientsFromRecipes() {
+  var seen = {};
+  var out = [];
+  (state.recipes || []).forEach(function (r) {
+    (r.ingredients || []).forEach(function (i) {
+      var name = String(i.originalName || i.canonicalName || '').trim();
+      if (!name) return;
+      var key = name.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ name: name, ingredientId: i.ingredientId || '', category: '' });
+    });
+  });
+  if (out.length) {
+    out.sort(function (a, b) { return a.name.localeCompare(b.name, 'hu'); });
+    state.ingredients = out;
+  }
+  return state.ingredients;
+}
+
+/* =====================================================================
+   RECEPTEK — lista, kártyák, típusgombok
+   ===================================================================== */
+
+function renderRecipes() {
+  var q = foldAccents(state.searchQuery).trim();
+  var ingActive = state.ingMode ? (state.ingFilterActive || []) : [];
+
+  var list = state.recipes.filter(function (r) {
+    if (state.dishType && (r.dishType || '').trim() !== state.dishType) return false;
+    if (q && foldAccents(r.name).indexOf(q) === -1) return false;
+    if (ingActive.length) {
+      var have = r._ingSet;
+      if (!have) {
+        have = r._ingSet = (r.ingredients || []).map(function (i) {
+          return foldAccents(i.originalName || i.canonicalName || '');
+        });
+      }
+      var ok = ingActive.every(function (w) {
+        return have.some(function (h) { return h.indexOf(w) !== -1 || w.indexOf(h) !== -1; });
+      });
+      if (!ok) return false;
+    }
+    return true;
+  });
+
+  if (list.length === 0) {
+    var why;
+    if (state.recipes.length === 0) {
+      why = 'Még nincs jóváhagyott recept.<br>Add hozzá az elsőt az alsó menü <b>Új recept</b> gombjával.';
+    } else if (ingActive.length) {
+      why = 'Ezekkel a hozzávalókkal nincs recept.';
+    } else if (state.dishType) {
+      why = 'Nincs találat a(z) „' + esc(state.dishType) + '” típusban.';
+    } else {
+      why = 'Nincs találat.';
+    }
+    $('#recipeGrid').innerHTML = '<div class="empty-state"><div class="big">🍳</div>' + why + '</div>';
+    return;
+  }
+
+  renderRecipeCards(list);
+}
+
+/** A kártyák kirajzolása. */
+function renderRecipeCards(list) {
+  if (!list || !list.length) {
+    $('#recipeGrid').innerHTML = '<div class="empty-state"><div class="big">🥕</div>' +
+      'Ezekkel a hozzávalókkal nincs recept.</div>';
+    return;
+  }
+
+  $('#recipeGrid').innerHTML = list.map(function (r) {
+    var time = r.totalTime || ((r.prepTime || 0) + (r.cookTime || 0)) || null;
+    var cover = recipeCoverUrl(r);
+    var img = cover
+      ? '<img src="' + esc(cover) + '" loading="lazy" decoding="async" alt="">'
+      : '<img src="' + defaultDishImage(r.dishType) + '" alt="">';
+    return '<article class="card recipe-card" data-id="' + esc(r.recipeId) + '">' +
+      '<div class="body">' +
+        '<div class="name">' + esc(r.name || '(névtelen recept)') + '</div>' +
+        '<div class="meta">' +
+          (time ? '<span class="chip grey">⏱ ' + esc(formatMinutes(time)) + '</span>' : '') +
+          (r.servings ? '<span class="chip grey">' + esc(r.servings) + ' adag</span>' : '') +
+          (r.dishType ? '<span class="chip">' + esc(r.dishType) + '</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="thumb">' + img + '</div>' +
+    '</article>';
+  }).join('');
+
+  $all('.recipe-card').forEach(function (card) {
+    card.onclick = function () { openRecipe(card.dataset.id); };
+  });
+}
+
+/** Az ételtípus-gombok. */
+function buildTypeFilters() {
+  var seen = {};
+  state.recipes.forEach(function (r) {
+    var t = (r.dishType || '').trim();
+    if (t) seen[t] = true;
+  });
+  var known = DISH_TYPE_ORDER.filter(function (t) { return seen[t]; });
+  var extra = Object.keys(seen).filter(function (t) { return DISH_TYPE_ORDER.indexOf(t) === -1; }).sort();
+  state.dishTypes = known.concat(extra);
+
+  var el = $('#typeFilters');
+  if (!el) return;
+  var html = '<button class="fchip' + (state.dishType === '' ? ' active' : '') + '" data-type="">Mind</button>';
+  html += state.dishTypes.map(function (t) {
+    return '<button class="fchip' + (state.dishType === t ? ' active' : '') + '" data-type="' + esc(t) + '">' + esc(t) + '</button>';
+  }).join('');
+  el.innerHTML = html;
+  $all('#typeFilters .fchip').forEach(function (b) {
+    b.onclick = function () {
+      state.dishType = b.dataset.type;
+      buildTypeFilters();
+      renderRecipes();
+    };
+  });
+}
+
+/** A hozzávaló-gombok HTML-je. */
+function ingredientChipsHtml(inputId, chipsId) {
+  return '' +
+    '<label class="field" style="margin-bottom:8px"><span>Keresés a hozzávalók között</span>' +
+      '<input type="text" id="' + inputId + '" placeholder="pl. liszt, tojás…" autocomplete="off"></label>' +
+    '<div class="ing-chips" id="' + chipsId + '"></div>' +
+    '<p style="font-size:12.5px;color:var(--muted);margin-top:8px">' +
+      'Koppints, ami van otthon — a lista azonnal szűr.</p>';
+}
+
+/**
+ * A gombok kirajzolása. Minden gomb saját aktív/inaktív állapottal.
+ *  - chipsId: a gombok konténerének azonosítója
+ *  - active:  az aktív hozzávalók kisbetűs nevei
+ *  - inputId: a keresőmező azonosítója (opcionális)
+ *  - onToggle: visszahívás a kiválasztás változásakor
+ */
+function renderIngredientChips(chipsId, active, inputId, onToggle) {
+  var box = $('#' + chipsId);
+  if (!box) return;
+  var filter = (inputId && $('#' + inputId)) ? foldAccents($('#' + inputId).value).trim() : '';
+  var list = state.ingredients.filter(function (ing) {
+    if (!filter) return true;
+    return foldAccents(ing.name).indexOf(filter) !== -1;
+  });
+
+  if (!list.length) {
+    box.innerHTML = '<p style="font-size:13px;color:var(--muted)">' +
+      (state.ingredients.length ? 'Nincs találat.' : 'Még nincs hozzávaló a receptekben.') + '</p>';
+    return;
+  }
+  box.innerHTML = list.map(function (ing) {
+    var on = active.indexOf(foldAccents(ing.name).trim()) !== -1;
+    return '<button type="button" class="ichip' + (on ? ' on' : '') + '" data-ing="' + esc(ing.name) + '">' +
+      esc(ing.name) + '</button>';
+  }).join('');
+
+  $all('#' + chipsId + ' .ichip').forEach(function (b) {
+    b.onclick = function () {
+      // Ékezet nélkül tároljuk, hogy a szűrés biztosan egyezzen.
+      var key = foldAccents(b.dataset.ing).trim();
+      var i = active.indexOf(key);
+      if (i === -1) active.push(key); else active.splice(i, 1);
+      onToggle(active);
+    };
+  });
+}
+
+/* ---------- A "Receptek" nézet gombjai ---------- */
+$('#btnNewRecipe').onclick = function () { openNewRecipe(); };
+
+// Keresőmező: gépelésre azonnal szűr.
+if ($('#searchInput')) {
+  $('#searchInput').oninput = function () {
+    state.searchQuery = this.value;
+    renderRecipes();
+  };
+}
+
+// Főzés módból vissza.
+if ($('#cookClose')) {
+  $('#cookClose').onclick = function () {
+    $('#cookMode').classList.remove('open');
+    window.scrollTo(0, 0);
+  };
+}
+
+/* ---------- A "Receptek" nézet: a 🥕 Hozzávalók gomb kinyitja/zárja a mezőt ---------- */
+$('#btnIngFilter').onclick = function () {
+  if (!$('#ingPanel')) return;
+  if (state.view !== 'recipes') switchView('recipes');
+  setIngMode_(true);
+  window.scrollTo(0, 0);
+  mountIngredientFilter(true);
+  var f = $('#pantryFilter');
+  if (f) f.focus();
+};
+
+/* ---------- A "Receptek" nézet hozzávaló-mezője ---------- */
+function mountIngredientFilter(force) {
+  var active = state.ingFilterActive || (state.ingFilterActive = []);
+  var chipsId = 'pantryIngChips';
+
+  // Egyszer kötjük be a keresőmezőt, hogy a gépelés ne veszítse el a fókuszt.
+  if (!force && $('#pantryPicker') && $('#pantryPicker').dataset.mounted === '1') {
+    redrawChips();
+    return;
+  }
+
+  $('#pantryPicker').innerHTML = ingredientChipsHtml('pantryFilter', chipsId);
+  $('#pantryPicker').dataset.mounted = '1';
+  showIngLoading(chipsId);
+
+  function redrawChips() {
+    renderIngredientChips(chipsId, active, 'pantryFilter', onToggle);
+    updateIngClearBtn(active);
+  }
+
+  function onToggle() {
+    redrawChips();
+    applyIngredientFilter();
+  }
+
+  if ($('#pantryFilter')) $('#pantryFilter').oninput = redrawChips;
+  if ($('#ingClear')) {
+    $('#ingClear').onclick = function () {
+      state.ingFilterActive = [];
+      renderIngredientChips('pantryIngChips', state.ingFilterActive, 'pantryFilter', function () {
+        renderIngredientChips('pantryIngChips', state.ingFilterActive, 'pantryFilter', arguments.callee);
+        updateIngClearBtn(state.ingFilterActive);
+        applyIngredientFilter();
+      });
+      updateIngClearBtn(state.ingFilterActive);
+      applyIngredientFilter();
+    };
+  }
+
+  ensureIngredients()
+    .then(function () {
+      // Ha a hozzávalók a receptekkel együtt érkeznek, itt újra próbáljuk.
+      if (!state.ingredients.length && !state.recipes.length) {
+        return api('getRecipes').then(function (data) {
+          state.recipes = (data.recipes || []).filter(function (r) { return r.aiStatus === 'APPROVED'; });
+          collectIngredientsFromRecipes();
+          buildTypeFilters();
+          renderRecipes();
+        });
+      }
+    })
+    .catch(function (e) {
+      if ($('#' + chipsId)) {
+        $('#' + chipsId).innerHTML = '<p style="font-size:13px;color:#b3261e">' + esc(e.message) + '</p>';
+      }
+    })
+    .then(function () { redrawChips(); });
+}
+
+/** A "Törlés (n)" gomb állapota. */
+function updateIngClearBtn(active) {
+  var btn = $('#ingClear');
+  if (!btn) return;
+  if (active && active.length) {
+    btn.hidden = false;
+    btn.textContent = 'Törlés (' + active.length + ')';
+  } else {
+    btn.hidden = true;
+  }
+}
+
+/** Betöltésjelzés a gombok helyén. */
+function showIngLoading(chipsId) {
+  var box = $('#' + chipsId);
+  if (box) box.innerHTML = '<span class="loading" style="padding:6px 0"><span class="spinner"></span>Hozzávalók betöltése…</span>';
+}
+
+/**
+ * A szűrés: a receptek a már betöltött listából szűrődnek, kérés nélkül.
+ * Egy recept akkor marad, ha minden aktív hozzávalót tartalmazza.
+ */
+function applyIngredientFilter() {
+  // A szűrést a renderRecipes() végzi (név, típus, kedvencek, hozzávalók
+  // egyszerre), így nem kerülhet ellentmondásba két külön szűrő.
+  if (!(state.ingFilterActive || []).length && !(state.recipes || []).length) {
+    // Ha még nincs recept, azt előbb le kell tölteni.
+    loadRecipes();
+    return;
+  }
+  renderRecipes();
+}
+
+/** A találatok listája — a "Mi van itthon?" nézet is ezt használja. */
+function renderIngredientHits(container, results) {
+  if (!results || !results.length) {
+    container.innerHTML = '<div class="empty-state"><div class="big">🤷</div>Nincs megfelelő recept.</div>';
+    return;
+  }
+  container.innerHTML = results.map(function (hit) {
+    var r = hit.recipe;
+    return '<article class="card tight" data-id="' + esc(r.recipeId) + '" style="cursor:pointer;margin-top:8px">' +
+      '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">' +
+        '<b>' + esc(r.name) + '</b>' +
+        '<span class="chip ' + (hit.missingIngredients.length ? 'warn' : 'ok') + '">' +
+          hit.matchedCount + '/' + hit.neededCount + '</span>' +
+      '</div>' +
+      (hit.missingIngredients.length
+        ? '<div style="font-size:13px;color:var(--muted);margin-top:4px">Hiányzik: ' + esc(hit.missingIngredients.join(', ')) + '</div>'
+        : '<div style="font-size:13px;color:var(--ok);margin-top:4px">Minden hozzávaló megvan</div>') +
+    '</article>';
+  }).join('');
+  Array.prototype.slice.call(container.querySelectorAll('.card')).forEach(function (c) {
+    c.onclick = function () { openRecipe(c.dataset.id); };
+  });
+}
+
+/* =====================================================================
+   HETI MENÜ
+   ===================================================================== */
+function loadMenu() {
+  var ws = isoDate(state.weekStart);
+  $('#weekLabel').textContent = ws + ' — ' + isoDate(addDays(state.weekStart, 6));
+  busy('weekNav', true, '');
+  $('#weekPrev').disabled = true;
+  $('#weekNext').disabled = true;
+  $('#menuDays').innerHTML = '<div class="loading"><span class="spinner"></span>Heti menü betöltése…</div>';
+  api('getMealPlan', { weekStart: ws })
+    .then(function (data) {
+      state.menu = data;
+      renderMenu();
+    })
+    .catch(function (e) { $('#menuDays').innerHTML = '<p>' + esc(e.message) + '</p>'; })
+    .then(function () {
+      $('#weekPrev').disabled = false;
+      $('#weekNext').disabled = false;
+    });
+}
+
+/**
+ * A heti menü kirajzolása. A napok egyszerre jelennek meg, és minden gomb
+ * azonnal visszajelzést ad (pörgő + letiltás), hogy a felhasználó lássa:
+ * a kérés elindult, nem fagyott le az app.
+ */
+function renderMenu() {
+  var byDate = {};
+  (state.menu.items || []).forEach(function (it) {
+    if (!byDate[it.date]) byDate[it.date] = {};
+    byDate[it.date][it.mealType] = it;
+  });
+
+  var html = '';
+  for (var i = 0; i < 7; i++) {
+    var d = addDays(state.weekStart, i);
+    var key = isoDate(d);
+    var day = byDate[key] || {};
+    html += '<div class="card day"><div class="day-head"><span class="d">' + esc(huDate(d)) + '</span><span class="n">' + key + '</span></div>';
+    ['LUNCH', 'DINNER'].forEach(function (mt) {
+      var item = day[mt];
+      var label = mt === 'LUNCH' ? 'Ebéd' : 'Vacsora';
+      html += '<div class="meal-slot">' +
+        '<span class="mt">' + label + '</span>' +
+        '<span class="rc">' + (item
+          ? '<b>' + esc(item.recipeName) + '</b>' + (item.servings ? ' <span class="chip grey">' + item.servings + ' adag</span>' : '')
+          : '<span class="empty">—</span>') + '</span>' +
+        (item
+          ? '<button class="btn small ghost" data-del="' + esc(item.planItemId) + '">✕</button>'
+          : '<button class="btn small" data-add="' + key + '|' + mt + '">+</button>') +
+      '</div>';
+    });
+    html += '</div>';
+  }
+  $('#menuDays').innerHTML = html;
+
+  $all('[data-add]').forEach(function (b) {
+    b.onclick = function () {
+      var parts = b.dataset.add.split('|');
+      pickRecipeForMenu(parts[0], parts[1]);
+    };
+  });
+  $all('[data-del]').forEach(function (b) {
+    b.onclick = function () {
+      b.disabled = true;
+      b.innerHTML = '<span class="spinner"></span>';
+      api('deleteMealPlanItem', { planItemId: b.dataset.del })
+        .then(function () { loadMenu(); })
+        .catch(function (e) {
+          b.disabled = false;
+          b.textContent = '✕';
+          toast(e.message);
+        });
+    };
+  });
+}
+
+/**
+ * Receptválasztó a menühöz.
+ *
+ * A KORÁBBI gond: a "+" gombra a kód minden alkalommal leképte a teljes
+ * receptlistát a szerverről (getRecipes), majd a választás után az egész hetet
+ * újra letöltötte. A felhasználó közben semmit nem látott.
+ *
+ * Most: a lista a már betöltött, helyben lévő receptekből épül — azonnal
+ * megnyílik, hálózat nélkül. Mentéskor a választható elem azonnal a helyére
+ * kerül (optimista frissítés), és csak utána indul a csendes háttér-frissítés.
+ */
+function pickRecipeForMenu(date, mealType) {
+  var list = (state.recipes || []).filter(function (r) { return r.aiStatus === 'APPROVED'; });
+  if (!list.length) {
+    // Ha még nem töltődött be a lista, most töltjük be egyszer, és utána nyitjuk.
+    toast('A receptek betöltése…');
+    api('getRecipes').then(function (data) {
+      state.recipes = (data.recipes || []).filter(function (r) { return r.aiStatus === 'APPROVED'; });
+      buildTypeFilters();
+      pickRecipeForMenu(date, mealType);
+    }).catch(function (e) { toast(e.message); });
+    return;
+  }
+
+  openSheet('Recept kiválasztása',
+    '<label class="field"><span>Keresés</span><input type="text" id="pickSearch" placeholder="Recept neve…" autocomplete="off"></label>' +
+    '<div class="pick-list" id="pickList">' + list.map(function (r) {
+      return '<button data-id="' + esc(r.recipeId) + '" data-name="' + esc(r.name || '') + '">' + esc(r.name || '(névtelen recept)') +
+        (r.dishType ? '<div class="t">' + esc(r.dishType) + '</div>' : '') + '</button>';
+    }).join('') + '</div>'
+  );
+
+  $all('#pickList button').forEach(function (b) {
+    b.onclick = function () {
+      var rid = b.dataset.id;
+      var rec = list.filter(function (x) { return x.recipeId === rid; })[0];
+      b.disabled = true;
+      b.innerHTML = '<span class="spinner"></span>' + esc(rec ? rec.name : '');
+      closeSheet();
+      // Azonnali visszajelzés a menüben, a szerver válasza előtt.
+      placeMenuItem(date, mealType, rec);
+      api('saveMealPlanItem', { date: date, mealType: mealType, recipeId: rid })
+        .then(function () { loadMenu(); })
+        .catch(function (e) {
+          if (e.code === 'EMPTY_RESPONSE') {
+            loadMenu();
+            toast('A mentés lassan futott, a menü frissült.', 4000);
+            return;
+          }
+          toast(e.message, 4000);
+          loadMenu();
+        });
+    };
+  });
+
+  $('#pickSearch').oninput = function () {
+    var q = foldAccents(this.value).trim();
+    $all('#pickList button').forEach(function (b) {
+      var name = foldAccents(b.dataset.name || b.textContent);
+      b.style.display = (!q || name.indexOf(q) !== -1) ? '' : 'none';
+    });
+  };
+  setTimeout(function () { try { $('#pickSearch').focus(); } catch (e) {} }, 120);
+}
+
+/** A kiválasztott recept azonnal a helyére kerül a menüben. */
+function placeMenuItem(date, mealType, rec) {
+  var items = state.menu.items || (state.menu.items = []);
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].date === date && items[i].mealType === mealType) {
+      items[i].recipeId = rec ? rec.recipeId : '';
+      items[i].recipeName = rec ? rec.name : '';
+      renderMenu();
+      return;
+    }
+  }
+  items.push({
+    planItemId: 'temp-' + date + '-' + mealType,
+    date: date,
+    mealType: mealType,
+    recipeId: rec ? rec.recipeId : '',
+    recipeName: rec ? rec.name : '',
+    servings: rec ? rec.servings : null,
+    note: ''
+  });
+  renderMenu();
+}
+
+$('#weekPrev').onclick = function () { state.weekStart = addDays(state.weekStart, -7); loadMenu(); };
+$('#weekNext').onclick = function () { state.weekStart = addDays(state.weekStart, 7); loadMenu(); };
+
+/* ---------- Hét másolása naptárnézetben ---------- */
+$('#btnCopyWeek').onclick = function () { openCopyWeek(); };
+
+/* ---------- Hét másolása: csak heteket lehet választani ---------- */
+function openCopyWeek() {
+  var from = isoDate(state.weekStart || mondayOf(new Date()));
+  var to = isoDate(addDays(parseIso(from), 7));
+  var viewDate = parseIso(from);
+  var picked = to;
+
+  openSheet('Hét másolása',
+    '<p style="font-size:13.5px;color:var(--muted);margin-bottom:10px">' +
+      'Melyik hétre másoljuk ezt a hetet: <b>' + esc(huWeekRange(from)) + '</b></p>' +
+    '<div class="week-cal-head">' +
+      '<button class="nav-btn" id="calPrev">‹</button>' +
+      '<b id="calTitle"></b>' +
+      '<button class="nav-btn" id="calNext">›</button>' +
+    '</div>' +
+    '<div class="week-cal" id="calWeeks"></div>' +
+    '<button class="btn primary block" id="calDo" style="margin-top:12px">Másolás ide</button>'
+  );
+
+  function render() {
+    var y = viewDate.getFullYear();
+    var mo = viewDate.getMonth();
+    $('#calTitle').textContent = HU_MONTHS[mo] + ' ' + y;
+
+    // A hónap összes hétfője (a hét minden napja ugyanazt a hetet jelenti)
+    var all = [];
+    var d = new Date(y, mo, 1);
+    var dow = (d.getDay() + 6) % 7;           // 0 = hétfő
+    d = addDays(d, -dow);
+    for (var w = 0; w < 6; w++) {
+      var iso = isoDate(d);
+      var mond = parseIso(iso);
+      if (mond.getMonth() === mo) all.push(iso);
+      d = addDays(d, 7);
+    }
+    if (!all.length) all.push(isoDate(addDays(new Date(y, mo, 1), -((new Date(y, mo, 1).getDay() + 6) % 7))));
+
+    $('#calWeeks').innerHTML = all.map(function (iso) {
+      var cls = 'week-cell';
+      if (iso === from) cls += ' current';
+      if (iso === picked) cls += ' picked';
+      return '<button class="' + cls + '" data-week="' + iso + '"' + (iso === from ? ' disabled' : '') + '>' +
+        '<span class="wnum">Hét ' + isoWeekNumber(parseIso(iso)) + '</span>' +
+        '<span class="wrange">' + esc(huWeekRange(iso)) + '</span>' +
+      '</button>';
+    }).join('');
+
+    $all('#calWeeks .week-cell').forEach(function (b) {
+      b.onclick = function () {
+        if (b.dataset.week === from) return;
+        picked = b.dataset.week;
+        render();
+      };
+    });
+  }
+
+  $('#calPrev').onclick = function () {
+    viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
+    render();
+  };
+  $('#calNext').onclick = function () {
+    viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1);
+    render();
+  };
+
+  $('#calDo').onclick = function () {
+    var btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Másolás…';
+    api('copyMealPlanWeek', { fromWeekStart: from, toWeekStart: picked })
+      .then(function () {
+        closeSheet();
+        toast('Hét átmásolva.');
+        state.weekStart = parseIso(picked);
+        loadMenu();
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = 'Másolás ide';
+        toast(e.message, 5000);
+      });
+  };
+
+  render();
+}
+
+/** "2025. november 24. – november 30." */
+function huWeekRange(isoMonday) {
+  var mon = parseIso(isoMonday);
+  var sun = addDays(mon, 6);
+  return mon.getFullYear() + '. ' + HU_MONTHS[mon.getMonth()] + ' ' + mon.getDate() +
+    '. – ' + (sun.getMonth() !== mon.getMonth() ? HU_MONTHS[sun.getMonth()] + ' ' : '') +
+    sun.getDate() + '.';
+}
+
+/** ISO hét sorszáma (hétfő az első nap). */
+function isoWeekNumber(date) {
+  var d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  var day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  var yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+/** "2025. november 24. – november 30." */
+function huWeekRange(isoMonday) {
+  var mon = parseIso(isoMonday);
+  var sun = addDays(mon, 6);
+  return mon.getFullYear() + '. ' + HU_MONTHS[mon.getMonth()] + ' ' + mon.getDate() +
+    '. – ' + (sun.getMonth() !== mon.getMonth() ? HU_MONTHS[sun.getMonth()] + ' ' : '') +
+    sun.getDate() + '.';
+}
+
+/** ISO hét sorszáma (hétfő az első nap). */
+function isoWeekNumber(date) {
+  var d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  var day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  var yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+$('#btnShopFromWeek').onclick = function () {
+  var btn = this;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Készül…';
+  api('createShoppingList', { weekStart: isoDate(state.weekStart) })
+    .then(function () { toast('Bevásárlólista elkészült.'); switchView('shopping'); })
+    .catch(function (e) { toast(e.message); })
+    .then(function () { btn.disabled = false; btn.textContent = 'Bevásárlólista a hétből'; });
+};
+
+/* =====================================================================
+   BEVÁSÁRLÓLISTA
+   ===================================================================== */
+
+/** A lista állapotai magyarul. A háttérben az angol érték marad. */
+var LIST_STATUS_LABELS = { ACTIVE: 'aktív', COMPLETED: 'kész', ARCHIVED: 'archivált' };
+function listStatusLabel(st) {
+  var k = String(st || '').toUpperCase();
+  return LIST_STATUS_LABELS[k] || (st || '');
+}
+
+function loadShoppingLists() {
+  $('#shopLists').innerHTML = '<div class="loading"><span class="spinner"></span>Betöltés…</div>';
+  api('getShoppingLists')
+    .then(function (data) {
+      state.shoppingLists = data.lists || [];
+      if (!state.shoppingLists.length) {
+        $('#shopLists').innerHTML = '<div class="empty-state"><div class="big">🛒</div>Még nincs bevásárlólista.<br>Készítsd el egy receptből vagy a heti menüből.</div>';
+        $('#shopDetail').innerHTML = '';
+        return;
+      }
+      renderShopLists();
+      if (!state.activeListId) openShoppingList(state.shoppingLists[0].listId);
+    })
+    .catch(function (e) { $('#shopLists').innerHTML = '<p>' + esc(e.message) + '</p>'; });
+}
+
+/**
+ * A listák felsorolása. Minden listánál jelölőnégyzet, hogy több aktív
+ * listát is össze lehessen vonni egy közös bevásárlásba.
+ */
+function renderShopLists() {
+  var active = state.shoppingLists.filter(function (l) {
+    return String(l.status).toUpperCase() === 'ACTIVE';
+  });
+  var others = state.shoppingLists.filter(function (l) {
+    return String(l.status).toUpperCase() !== 'ACTIVE';
+  });
+
+  function row(l) {
+    var isActive = String(l.status).toUpperCase() === 'ACTIVE';
+    var picked = state.pickedLists.indexOf(l.listId) !== -1;
+    return '<div class="list-row' + (picked ? ' picked' : '') + '">' +
+      (isActive
+        ? '<input type="checkbox" class="pick" data-pick="' + esc(l.listId) + '"' + (picked ? ' checked' : '') + '>' +
+          '<button class="list-name" data-list="' + esc(l.listId) + '">' + esc(l.name) + '</button>'
+        : '<span class="pick-ph"></span>' +
+          '<button class="list-name" data-list="' + esc(l.listId) + '">' + esc(l.name) + '</button>') +
+      '<span class="chip ' + (isActive ? 'ok' : 'grey') + '">' + esc(listStatusLabel(l.status)) + '</span>' +
+    '</div>';
+  }
+
+  var html = '<div class="card tight"><h3>Listák</h3>';
+  if (active.length) {
+    html += '<div class="list-head"><button class="btn small" id="pickAllActive">Összes aktív kijelölése</button>' +
+      (state.pickedLists.length ? '<button class="btn small" id="pickNone">Kijelölés törlése</button>' : '') + '</div>';
+    html += active.map(row).join('');
+  }
+  if (others.length) {
+    html += '<h3 style="margin-top:14px">Korábbi listák</h3>' + others.map(row).join('');
+  }
+  html += '</div>';
+
+  if (state.pickedLists.length > 1) {
+    html += '<div class="card tight"><b>' + state.pickedLists.length + ' lista kijelölve</b>' +
+      '<p style="font-size:13px;color:var(--muted);margin:6px 0 10px">A kijelölt listák tételei egy közös bevásárlólistába kerülnek.</p>' +
+      '<button class="btn primary block" id="mergeLists">Közös lista készítése</button></div>';
+  }
+  $('#shopLists').innerHTML = html;
+
+  $all('[data-list]').forEach(function (b) {
+    b.onclick = function () { openShoppingList(b.dataset.list); };
+  });
+  $all('[data-pick]').forEach(function (cb) {
+    cb.onchange = function () {
+      var id = cb.dataset.pick;
+      if (cb.checked) {
+        if (state.pickedLists.indexOf(id) === -1) state.pickedLists.push(id);
+      } else {
+        state.pickedLists = state.pickedLists.filter(function (x) { return x !== id; });
+      }
+      renderShopLists();
+    };
+  });
+  if ($('#pickAllActive')) {
+    $('#pickAllActive').onclick = function () {
+      state.pickedLists = active.map(function (l) { return l.listId; });
+      renderShopLists();
+    };
+  }
+  if ($('#pickNone')) {
+    $('#pickNone').onclick = function () { state.pickedLists = []; renderShopLists(); };
+  }
+  if ($('#mergeLists')) {
+    $('#mergeLists').onclick = function () {
+      var btn = this;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Készül…';
+      api('mergeShoppingLists', { listIds: state.pickedLists })
+        .then(function (r) {
+          state.pickedLists = [];
+          state.activeListId = r.listId;
+          toast('Közös bevásárlólista elkészült.');
+          loadShoppingLists();
+        })
+        .catch(function (e) {
+          btn.disabled = false;
+          btn.textContent = 'Közös lista készítése';
+          toast(e.message, 4000);
+        });
+    };
+  }
+}
+
+function openShoppingList(listId) {
+  state.activeListId = listId;
+  $('#shopDetail').innerHTML = '<div class="loading"><span class="spinner"></span>Betöltés…</div>';
+  api('getShoppingList', { listId: listId })
+    .then(function (list) {
+      var items = list.items.map(function (it) {
+        return '<div class="shop-item ' + (it.isChecked ? 'done' : '') + '" data-item="' + esc(it.itemId) + '">' +
+          '<input type="checkbox" ' + (it.isChecked ? 'checked' : '') + '>' +
+          '<span class="nm">' + esc(it.name) + '</span>' +
+          '<span class="q">' + esc(formatQty(it)) + '</span>' +
+          '<button class="rm" title="Törlés">✕</button>' +
+        '</div>';
+      }).join('');
+
+      var isActive = String(list.status).toUpperCase() === 'ACTIVE';
+      $('#shopDetail').innerHTML =
+        '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">' +
+            '<h2 style="margin:0">' + esc(list.name) + '</h2>' +
+            '<span class="chip ' + (isActive ? 'ok' : 'grey') + '">' + esc(listStatusLabel(list.status)) + '</span>' +
+          '</div>' +
+          (items || '<p style="color:var(--muted)">Üres lista.</p>') +
+          '<div class="search" style="margin-top:12px">' +
+            '<input type="text" id="newItemName" placeholder="Új tétel…">' +
+            '<button class="btn small primary" id="addItemBtn">Hozzáad</button>' +
+          '</div>' +
+          '<div class="btn-row" style="margin-top:12px">' +
+            (isActive ? '<button class="btn small" id="completeList">Lista lezárása</button>' : '') +
+          '</div>' +
+        '</div>';
+
+      $all('#shopDetail .shop-item').forEach(function (row) {
+        var id = row.dataset.item;
+        var cb = row.querySelector('input');
+        cb.onchange = function () {
+          api('updateShoppingItem', { itemId: id, isChecked: cb.checked })
+            .then(function () { row.classList.toggle('done', cb.checked); })
+            .catch(function (e) { toast(e.message); cb.checked = !cb.checked; });
+        };
+        row.querySelector('.rm').onclick = function () {
+          api('deleteShoppingItem', { itemId: id })
+            .then(function () { row.remove(); })
+            .catch(function (e) { toast(e.message); });
+        };
+      });
+
+      $('#addItemBtn').onclick = function () {
+        var name = $('#newItemName').value.trim();
+        if (!name) return;
+        this.disabled = true;
+        api('addShoppingItem', { listId: listId, name: name })
+          .then(function () { openShoppingList(listId); })
+          .catch(function (e) { toast(e.message); });
+      };
+
+      if ($('#completeList')) {
+        $('#completeList').onclick = function () {
+          var btn = this;
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner"></span>Zárás…';
+          api('setShoppingListStatus', { listId: listId, status: 'COMPLETED' })
+            .then(function () { loadShoppingLists(); toast('A lista kész.'); })
+            .catch(function (e) {
+              btn.disabled = false;
+              btn.textContent = 'Lista lezárása';
+              toast(e.message);
+            });
+        };
+      }
+    })
+    .catch(function (e) { $('#shopDetail').innerHTML = '<p>' + esc(e.message) + '</p>'; });
+}
+
+/* =====================================================================
+   BEÁLLÍTÁSOK
+   ===================================================================== */
+$('#btnSettings').onclick = function () {
+  openSheet('Beállítások',
+    '<label class="field"><span>Apps Script webalkalmazás URL-je</span>' +
+      '<input type="text" id="setUrl" value="' + esc(SCRIPT_URL) + '" placeholder="https://script.google.com/macros/s/…/exec"></label>' +
+    '<label class="field"><span>Közös hozzáférési kulcs</span>' +
+      '<input type="text" id="setKey" value="' + esc(APP_API_KEY) + '"></label>' +
+    '<button class="btn primary block" id="setSave">Mentés</button>' +
+    '<p style="font-size:13px;color:var(--muted);margin-top:12px">' +
+      (USE_GAS_RUNNER
+        ? 'A felület az Apps Scriptből töltődött be, ezért a hívások a beépített csatornán mennek — URL és kulcs nem kell.'
+        : 'Az URL és a kulcs ebben a böngészőben tárolódik. Ha az Apps Scriptbe be van állítva az APP_API_KEY, minden kérésnél szükséges.') +
+    '</p>' +
+    '<button class="btn small" id="setPing" style="margin-top:10px">Kapcsolat tesztelése</button>' +
+    (USE_GAS_RUNNER ? '' : ' <button class="btn small" id="setCode" style="margin-top:10px">Beállítókód másolása</button>') +
+    installBlockHtml_()
+  );
+  if ($('#setCode')) $('#setCode').onclick = copySetupCode_;
+  if ($('#setInstall')) $('#setInstall').onclick = function () {
+    var p = deferredInstall_; deferredInstall_ = null;
+    closeSheet();
+    if (p) p.prompt();
+  };
+  $('#setSave').onclick = function () {
+    SCRIPT_URL = $('#setUrl').value.trim();
+    APP_API_KEY = $('#setKey').value.trim();
+    try {
+      localStorage.setItem('receptjeink_url', SCRIPT_URL);
+      localStorage.setItem('receptjeink_key', APP_API_KEY);
+    } catch (e) { /* privát mód */ }
+    toast('Beállítások mentve.');
+    closeSheet();
+    loadRecipes();
+  };
+  $('#setPing').onclick = function () {
+    api('ping').then(function (r) { toast('Kapcsolat rendben (' + r.version + ')'); })
+      .catch(function (e) { toast('Hiba: ' + e.message, 4000); });
+  };
+
+};
+
+function openRecipe(id) {
+  openSheet('Recept', '<div class="loading">Betöltés…</div>');
+  api('getRecipe', { recipeId: id })
+    .then(function (r) { renderRecipeDetail(r); })
+    .catch(function (e) { $('#sheetBody').innerHTML = '<p>' + esc(e.message) + '</p>'; });
+}
+/* ---------- Alapértelmezett képek ételtípusonként ---------- */
+/**
+ * Ha egy recepthez nincs feltöltött kép, az ételtípusa saját kis
+ * rajzát kapja. Minden ételtípusnak megvan a maga képe.
+ */
+var DISH_TYPE_ICONS = {
+  'Főétel': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23f6e2d8%22%2F%3E%3Cpath%20d%3D%22M3%2013h18v2a5%205%200%200%201-5%205H8a5%205%200%200%201-5-5v-2zM6%2013a6%206%200%200%201%2012%200M12%203v2%22%20fill%3D%22none%22%20stroke%3D%22%23b4573a%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  'Leves': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23e9eef7%22%2F%3E%3Cpath%20d%3D%22M4%2011h16a8%208%200%200%201-8%208%208%208%200%200%201-8-8zM8%207c0-1%201-1.5%201-2.5M12%206c0-1%201-1.5%201-2.5M16%207c0-1%201-1.5%201-2.5%22%20fill%3D%22none%22%20stroke%3D%22%234a6fa5%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  'Desszert': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23f9e8ef%22%2F%3E%3Cpath%20d%3D%22M6%2011h12l-2%208H8l-2-8zM7%2011a5%205%200%200%201%2010%200M12%204v2%22%20fill%3D%22none%22%20stroke%3D%22%23b5527f%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  'Saláta': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23e6f2e4%22%2F%3E%3Cpath%20d%3D%22M4%2014c0-5%204-9%209-9%200%205-4%209-9%209zM20%2010c0%205-4%209-9%209%200-5%204-9%209-9zM12%2012v8%22%20fill%3D%22none%22%20stroke%3D%22%234f8a45%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  'Köret': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23f7eed9%22%2F%3E%3Cpath%20d%3D%22M4%209h16M6%209c0%206%202%2010%206%2010s6-4%206-10M9%205l1%203M15%205l-1%203%22%20fill%3D%22none%22%20stroke%3D%22%23a8791f%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  'Reggeli': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23fdf1dc%22%2F%3E%3Cpath%20d%3D%22M4%2015h16v2a4%204%200%200%201-4%204H8a4%204%200%200%201-4-4v-2zM8%2011a4%204%200%200%201%208%200M12%203v2%22%20fill%3D%22none%22%20stroke%3D%22%23c07a1a%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  'Sütemény': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23f3e9db%22%2F%3E%3Cpath%20d%3D%22M12%204l2.2%204.6%205%20.7-3.6%203.5.9%205-4.5-2.4-4.5%202.4.9-5L4.8%209.3l5-.7L12%204z%22%20fill%3D%22none%22%20stroke%3D%22%238a5a2b%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  'Ital': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23e5eef0%22%2F%3E%3Cpath%20d%3D%22M7%204h10l-1.2%2015a2%202%200%200%201-2%201.9H10a2%202%200%200%201-2-1.9L7%204zM8%209h8M12%202v2%22%20fill%3D%22none%22%20stroke%3D%22%233f7c88%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  'Befőtt': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23f4e6e0%22%2F%3E%3Cpath%20d%3D%22M8%208h8v11a2%202%200%200%201-2%202h-4a2%202%200%200%201-2-2V8zM7%204h10v4H7zM10%2013h4%22%20fill%3D%22none%22%20stroke%3D%22%23a34a3f%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  'Egyéb': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23ecebe8%22%2F%3E%3Cpath%20d%3D%22M12%204a8%208%200%201%200%200%2016%208%208%200%200%200%200-16zM12%208v4l3%202%22%20fill%3D%22none%22%20stroke%3D%22%236f6a63%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E',
+  '': 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2272%22%20height%3D%2272%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23ecebe8%22%2F%3E%3Cpath%20d%3D%22M12%204a8%208%200%201%200%200%2016%208%208%200%200%200%200-16zM12%208v4l3%202%22%20fill%3D%22none%22%20stroke%3D%22%236f6a63%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E'
+};
+
+/** Az ételtípushoz tartozó alapértelmezett kép. */
+function defaultDishImage(dishType) {
+  var t = (dishType || '').trim();
+  return DISH_TYPE_ICONS[t] || DISH_TYPE_ICONS[''];
+}
+
+/** Az adott adagszámhoz mért mennyiség szövege. */
+function scaledQtyLabel(item, factor) {
+  if (!item) return '';
+  var qv = item.quantityValue;
+  if (qv === undefined || qv === null || qv === '') qv = item.quantity;
+  var unit = (item.unit || '').trim();
+  var text = (item.quantityText || '').trim();
+
+  if (qv !== null && qv !== undefined && qv !== '' && !isNaN(Number(qv)) && factor > 0) {
+    var n = Math.round(Number(qv) * factor * 100) / 100;
+    return String(n) + (unit ? ' ' + unit : '');
+  }
+  // Szöveges mennyiséget („ízlés szerint") nem lehet átszámolni.
+  if (text) return text;
+  return unit;
+}
+
+/** A recept részletes nézete: kép(ek), adagszám-léptető, hozzávalók, lépések. */
+function renderRecipeDetail(r) {
+  var time = r.totalTime || ((r.prepTime || 0) + (r.cookTime || 0)) || null;
+  var photos = r.photos || [];
+  var baseServings = Number(r.servings) || 0;
+  var shownServings = baseServings || 4;
+
+  var steps = (r.instructions || []).length
+    ? '<ol class="steps">' + r.instructions.map(function (s) { return '<li>' + esc(s.text) + '</li>'; }).join('') + '</ol>'
+    : '<p style="color:var(--muted)">Nincs rögzített elkészítési lépés.</p>';
+
+  var heroHtml;
+  if (photos.length) {
+    heroHtml = photoStripHtml(photos);
+  } else {
+    heroHtml = '<div class="detail-default"><img src="' + defaultDishImage(r.dishType) + '" alt=""></div>';
+  }
+
+  openSheet(r.name || '(névtelen recept)',
+    heroHtml +
+    '<div class="meta" style="margin-bottom:14px">' +
+      (time ? '<span class="chip grey">⏱ ' + esc(formatMinutes(time)) + '</span>' : '') +
+      (r.dishType ? '<span class="chip">' + esc(r.dishType) + '</span>' : '') +
+    '</div>' +
+    '<div class="serv-row">' +
+      '<span class="lbl">Adag</span>' +
+      '<button class="serv-btn" id="servMinus" aria-label="Kevesebb adag">−</button>' +
+      '<span class="val" id="servVal">' + esc(String(shownServings)) + ' adag</span>' +
+      '<button class="serv-btn" id="servPlus" aria-label="Több adag">+</button>' +
+    '</div>' +
+    (baseServings && shownServings !== baseServings
+      ? '<p class="serv-note" id="servNote">Az eredeti recept ' + esc(String(baseServings)) + ' adagra szól.</p>'
+      : '<p class="serv-note" id="servNote" hidden></p>') +
+    '<div class="btn-row" style="margin-bottom:16px">' +
+      '<button class="btn primary small" id="btnCook">👨‍🍳 Főzés mód</button>' +
+      '<button class="btn small" id="btnEdit">✏️ Szerkesztés</button>' +
+      '<button class="btn small" id="btnShopFromRecipe">🛒 Listára</button>' +
+      '<button class="btn small danger" id="btnDelete">Törlés</button>' +
+    '</div>' +
+    '<div class="card"><h3>Hozzávalók</h3><ul class="ing-list" id="detailIngs"></ul></div>' +
+    '<div class="card"><h3>Elkészítés</h3>' + steps + '</div>' +
+    (r.originalText ? '<details class="card"><summary style="cursor:pointer;font-weight:600">Eredeti receptszöveg</summary><div style="white-space:pre-wrap;margin-top:10px;font-size:14px;color:var(--muted)">' + esc(r.originalText) + '</div></details>' : '')
+  );
+
+  /** A hozzávaló-lista újrarajzolása a kiválasztott adagszámhoz. */
+  function drawIngredients() {
+    var factor = baseServings > 0 ? shownServings / baseServings : 1;
+    var list = r.ingredients || [];
+    $('#detailIngs').innerHTML = list.length
+      ? list.map(function (i) {
+          return '<li><span>' + esc(i.originalName) + '</span><span class="qty">' +
+            esc(scaledQtyLabel(i, factor)) + '</span></li>';
+        }).join('')
+      : '<li style="color:var(--muted);border:0">Nincs rögzített hozzávaló.</li>';
+  }
+
+  function drawServings() {
+    $('#servVal').textContent = shownServings + ' adag';
+    var note = $('#servNote');
+    if (note) {
+      if (baseServings && shownServings !== baseServings) {
+        note.textContent = 'Az eredeti recept ' + baseServings + ' adagra szól.';
+        note.hidden = false;
+      } else {
+        note.hidden = true;
+      }
+    }
+    $('#servMinus').disabled = shownServings <= 1;
+    drawIngredients();
+  }
+
+  $('#servMinus').onclick = function () {
+    if (shownServings > 1) { shownServings--; drawServings(); }
+  };
+  $('#servPlus').onclick = function () {
+    if (shownServings < 99) { shownServings++; drawServings(); }
+  };
+
+  // A thumbnailre koppintva nagyban is megnézhető.
+  $all('#sheetBody .photo-thumb').forEach(function (b) {
+    b.onclick = function () { openPhotoViewer(photos, parseInt(b.dataset.photo, 10) || 0); };
+  });
+
+  $('#btnCook').onclick = function () { openCookMode(r, shownServings); };
+  $('#btnEdit').onclick = function () { openRecipeEdit(r); };
+  $('#btnShopFromRecipe').onclick = function () { createListFromRecipes([r.recipeId]); };
+  $('#btnDelete').onclick = function () { deleteRecipe(r); };
+
+  drawServings();
+}
+function openCookMode(r, shownServings) {
+  closeSheet();
+  var base = Number(r.servings) || 0;
+  var shown = Number(shownServings) || base || 1;
+  var factor = base > 0 ? shown / base : 1;
+  var ingHtml = (r.ingredients || []).length
+    ? '<ul class="ing-list">' + r.ingredients.map(function (i, idx) {
+        return '<li data-i="' + idx + '"><label style="display:flex;gap:10px;align-items:center;flex:1;cursor:pointer">' +
+          '<input type="checkbox"> <span>' + esc(i.originalName) + '</span></label>' +
+          '<span class="qty">' + esc(scaledQtyLabel(i, factor)) + '</span></li>';
+      }).join('') + '</ul>'
+    : '<p>Nincs hozzávaló.</p>';
+  var steps = (r.instructions || []).length
+    ? r.instructions.map(function (s, i) {
+        return '<div class="step"><b style="color:var(--accent)">' + (i + 1) + '.</b> ' + esc(s.text) + '</div>';
+      }).join('')
+    : '<p>Nincs elkészítési lépés.</p>';
+
+  $('#cookBody').innerHTML =
+    '<h1>' + esc(r.name) + '</h1>' +
+    (base ? '<p style="color:var(--muted);margin:4px 0 0">' + esc(String(shown)) + ' adag' +
+      (shown !== base ? ' (az eredeti ' + esc(String(base)) + ' adag)' : '') + '</p>' : '') +
+    '<h3 style="margin-top:18px">Hozzávalók</h3>' + ingHtml +
+    '<h3 style="margin-top:22px">Elkészítés</h3>' + steps;
+  $('#cookMode').classList.add('open');
+  window.scrollTo(0, 0);
+
+  $all('#cookBody .ing-list li').forEach(function (li) {
+    li.onclick = function (e) {
+      if (e.target.tagName === 'INPUT') return;
+      var cb = li.querySelector('input');
+      cb.checked = !cb.checked;
+      li.classList.toggle('ticked', cb.checked);
+    };
+    li.querySelector('input').onchange = function () {
+      li.classList.toggle('ticked', this.checked);
+    };
+  });
+}
+function deleteRecipe(r) {
+  askConfirm('Recept törlése', 'Biztosan törlöd ezt a receptet: „' + r.name + '”? A recept a heti menüből és a bevásárlólistákról is eltűnik.', 'Törlés').then(function (ok) {
+    if (!ok) return;
+    api('deleteRecipe', { recipeId: r.recipeId })
+    .then(function () {
+      closeSheet();
+      toast('Recept törölve.');
+      loadRecipes();
+    })
+    .catch(function (e) { showError('Törlés nem sikerült', e.message); });
+  });
+}
+/**
+ * Új recept. Két külön fájlválasztó:
+ *  - „AI-nak”: ebből olvassa ki a receptet (fotó vagy PDF), a fájl nem
+ *    jelenik meg a recepten;
+ *  - „Kép a recepthez”: ez lesz a recept képe (több is feltölthető).
+ */
+/** Magyar feliratú fájlválasztó (a böngésző saját gombja a rendszer nyelvén, gyakran angolul jelenik meg). */
+function filePickerHtml_(id, btnText, accept, multiple) {
+  return '<div class="filepick"><label class="btn small" for="' + id + '">' + btnText + '</label>' +
+    '<input type="file" id="' + id + '" hidden' + (accept ? ' accept="' + accept + '"' : '') + (multiple ? ' multiple' : '') + '>' +
+    '<span class="filepick-name" id="' + id + 'Name">Nincs kiválasztva</span></div>';
+}
+function bindFilePicker_(id) {
+  var el = $('#' + id);
+  el.onchange = function () {
+    var f = el.files;
+    $('#' + id + 'Name').textContent = !f || !f.length ? 'Nincs kiválasztva'
+      : (f.length === 1 ? f[0].name : f.length + ' fájl kiválasztva');
+  };
+}
+function openNewRecipe() {
+  openSheet('Új recept',
+    '<label class="field"><span>Recept neve</span><input type="text" id="nrName" placeholder="pl. Palacsinta"></label>' +
+    '<label class="field"><span>Recept szövege</span><textarea id="nrText" placeholder="Másold be ide a recept teljes szövegét…"></textarea></label>' +
+    '<div class="field"><span>Fájl az AI-nak (opcionális)</span>' +
+      filePickerHtml_('nrAiFile', 'Fájl kiválasztása', '', false) + '</div>' +
+    '<p style="font-size:12.5px;color:var(--muted);margin:-6px 0 12px">Bármilyen fájl jó: fotó, PDF, dokumentum, szöveg. Ebből próbálja kiolvasni a receptet az AI, a fájl nem kerül a recepthez.</p>' +
+    '<div class="field"><span>Kép a recepthez (opcionális, több is)</span>' +
+      filePickerHtml_('nrFoodFile', 'Képek kiválasztása', 'image/jpeg,image/png,image/webp', true) + '</div>' +
+    '<div class="btn-row" style="margin-top:6px">' +
+      '<button class="btn primary block" id="nrSave">Mentés</button>' +
+    '</div>'
+  );
+
+  bindFilePicker_('nrAiFile'); bindFilePicker_('nrFoodFile');
+  $('#nrSave').onclick = function () {
+    var name = $('#nrName').value.trim();
+    var text = $('#nrText').value.trim();
+    var aiFile = $('#nrAiFile').files[0];
+    var foodFiles = Array.prototype.slice.call($('#nrFoodFile').files || []);
+    if (!name && !text && !aiFile) { toast('Adj meg nevet, szöveget vagy fájlt.'); return; }
+
+    var btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Mentés…';
+
+    var created = null;
+    api('createRecipe', { name: name, originalText: text, aiStatus: 'PENDING' })
+      .then(function (recipe) {
+        created = recipe;
+        var chain = Promise.resolve();
+
+        // 1) A recepthez tartozó (megjelenő) képek
+        foodFiles.forEach(function (f) {
+          chain = chain.then(function () { return uploadRecipePhoto(recipe.recipeId, f); });
+        });
+
+        // 2) Az AI-nak feltöltött fájl feldolgozása
+        if (aiFile) {
+          chain = chain.then(function () {
+            return readFileAsBase64(aiFile).then(function (b64) {
+              return api('uploadFile', {
+                recipeId: recipe.recipeId,
+                fileName: aiFile.name,
+                mimeType: aiFile.type || '',
+                base64: b64,
+                photoType: (aiFile.type || '').indexOf('image/') === 0 ? 'RECIPE' : 'DOCUMENT'
+              });
+            });
+          }).then(function (up) {
+            return api('processRecipe', { recipeId: recipe.recipeId, fileId: up.fileId });
+          }).then(function (job) { return pollJob(job.jobId, recipe.recipeId); });
+        } else if (text) {
+          chain = chain.then(function () {
+            return api('processRecipe', { recipeId: recipe.recipeId })
+              .then(function (job) { return pollJob(job.jobId, recipe.recipeId); });
+          });
+        } else {
+          chain = chain.then(function () { return api('approveRecipe', { recipeId: recipe.recipeId }); });
+        }
+        return chain;
+      })
+      .then(function () {
+        closeSheet();
+        toast('Recept mentve.');
+        loadRecipes();
+        openReview(created.recipeId);
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = 'Mentés';
+        showError('Az új recept mentése nem sikerült', (e && e.message) || 'Ismeretlen hiba.');
+        if (created) loadRecipes();
+      });
+  };
+}
+function readFileAsBase64(file) {
+  return new Promise(function (resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var res = String(reader.result);
+      resolve(res.substring(res.indexOf(',') + 1));
+    };
+    reader.onerror = function () { reject(new Error('A fájl beolvasása nem sikerült.')); };
+    reader.readAsDataURL(file);
+  });
+}
+function pollJob(jobId, recipeId, tries) {
+  tries = tries || 0;
+  return api('getJobStatus', { jobId: jobId }).then(function (st) {
+    if (st.status === 'REVIEW' || st.status === 'APPROVED') return st.recipe || api('getRecipe', { recipeId: recipeId });
+    if (st.status === 'FAILED') throw new Error(st.errorMessage || 'Az AI-feldolgozás nem sikerült.');
+    if (tries > 60) throw new Error('A feldolgozás túl sokáig tart. Próbáld újra később.');
+    return new Promise(function (res) { setTimeout(res, 2500); })
+      .then(function () { return pollJob(jobId, recipeId, tries + 1); });
+  });
+}
+function openReview(recipeId) {
+  api('getRecipe', { recipeId: recipeId }).then(function (r) {
+    var ingRows = r.ingredients.map(function (i) {
+      return '<div class="ing-row" data-ing>' +
+        '<input type="text" class="i-name" value="' + esc(i.originalName) + '" placeholder="Hozzávaló">' +
+        '<input type="number" class="i-qty" value="' + (i.quantityValue !== null ? i.quantityValue : '') + '" placeholder="menny." step="any">' +
+        '<input type="text" class="i-unit" value="' + esc(i.unit) + '" placeholder="egység">' +
+        '<button class="del" type="button">✕</button>' +
+      '</div>';
+    }).join('');
+
+    openSheet('Ellenőrzés',
+      '<p style="color:var(--muted);font-size:14px">Az AI által felismert adatok. Ellenőrizd és javítsd, ami nem stimmel.</p>' +
+      '<label class="field"><span>Recept neve</span><input type="text" id="rvName" value="' + esc(r.name) + '"></label>' +
+      '<div class="grid3">' +
+        '<label class="field"><span>Adag</span><input type="number" id="rvServings" value="' + (r.servings || '') + '"></label>' +
+        '<label class="field"><span>Előkészítés (perc)</span><input type="number" id="rvPrep" value="' + (r.prepTime || '') + '"></label>' +
+        '<label class="field"><span>Főzés (perc)</span><input type="number" id="rvCook" value="' + (r.cookTime || '') + '"></label>' +
+      '</div>' +
+      '<label class="field"><span>Étel típusa</span><select id="rvDishType">' + dishTypeOptions(r.dishType) + '</select></label>' +
+      '<h3>Hozzávalók</h3><div id="rvIngs">' + ingRows + '</div>' +
+      '<button class="btn small" id="rvAddIng" style="margin-bottom:14px">+ Hozzávaló</button>' +
+      '<h3>Elkészítés</h3>' +
+      '<label class="field"><span>Lépések (soronként egy)</span><textarea id="rvSteps" style="min-height:140px">' +
+        esc((r.instructions || []).map(function (s) { return s.text; }).join('\n')) + '</textarea></label>' +
+      '<div class="btn-row"><button class="btn primary block" id="rvApprove">Jóváhagyás</button></div>'
+    );
+
+    function addIngRow(name, qty, unit) {
+      var div = document.createElement('div');
+      div.className = 'ing-row';
+      div.setAttribute('data-ing', '');
+      div.innerHTML = '<input type="text" class="i-name" value="' + esc(name || '') + '" placeholder="Hozzávaló">' +
+        '<input type="number" class="i-qty" value="' + (qty !== undefined && qty !== null ? qty : '') + '" placeholder="menny." step="any">' +
+        '<input type="text" class="i-unit" value="' + esc(unit || '') + '" placeholder="egység">' +
+        '<button class="del" type="button">✕</button>';
+      $('#rvIngs').appendChild(div);
+      bindDel(div);
+    }
+    function bindDel(div) {
+      div.querySelector('.del').onclick = function () { div.remove(); };
+    }
+    $all('#rvIngs .ing-row').forEach(bindDel);
+    $('#rvAddIng').onclick = function () { addIngRow('', '', ''); };
+
+    $('#rvApprove').onclick = function () {
+      var ings = $all('#rvIngs .ing-row').map(function (row) {
+        var qv = row.querySelector('.i-qty').value;
+        return {
+          originalName: row.querySelector('.i-name').value.trim(),
+          quantityValue: qv === '' ? null : parseFloat(qv),
+          unit: row.querySelector('.i-unit').value.trim()
+        };
+      }).filter(function (i) { return i.originalName; });
+
+      var steps = $('#rvSteps').value.split('\n').filter(function (s) { return s.trim(); })
+        .map(function (s, i) { return { step: i + 1, text: s.trim() }; });
+
+      var btn = this, label = btn.textContent;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Jóváhagyás…';
+      var slow = setTimeout(function () { btn.innerHTML = '<span class="spinner"></span>Hozzávalók mentése…'; }, 2500);
+      var fields = {
+        servings: $('#rvServings').value === '' ? null : parseFloat($('#rvServings').value),
+        prepTime: $('#rvPrep').value === '' ? null : parseFloat($('#rvPrep').value),
+        cookTime: $('#rvCook').value === '' ? null : parseFloat($('#rvCook').value),
+        dishType: $('#rvDishType') ? $('#rvDishType').value : '',
+        instructions: steps
+      };
+      var req = { recipeId: recipeId, name: $('#rvName').value.trim(), ingredients: ings };
+      for (var k in fields) req[k] = fields[k];
+      api('approveRecipe', req)
+      .then(function (res) {
+        // Régi backend: a mezőket külön hívással kell menteni.
+        if (res && res.mergedUpdate) return;
+        fields.recipeId = recipeId;
+        return api('updateRecipe', fields);
+      })
+      .then(function () {
+        clearTimeout(slow);
+        closeSheet();
+        toast('Recept jóváhagyva.');
+        loadRecipes();
+      })
+      .catch(function (e) {
+        clearTimeout(slow);
+        btn.disabled = false;
+        btn.textContent = label;
+        showError('Jóváhagyás nem sikerült', e.message);
+      });
+    };
+  });
+}
+function createListFromRecipes(recipeIds) {
+  api('createShoppingList', { recipeIds: recipeIds })
+    .then(function () {
+      closeSheet();
+      toast('Bevásárlólista elkészült.');
+      switchView('shopping');
+    })
+    .catch(function (e) { showError('Nem sikerült', e.message); });
+}
+
+/* ---------- Képek kezelése a recepten ---------- */
+
+/** Fájl -> base64 (a data URL "data:...," előtagja nélkül). */
+function fileToBase64(file) { return readFileAsBase64(file); }
+
+/** Kép feltöltése egy recepthez (FOOD = megjelenő kép). */
+function uploadRecipePhoto(recipeId, file) {
+  return fileToBase64(file).then(function (b64) {
+    return api('uploadFile', {
+      recipeId: recipeId,
+      fileName: file.name,
+      mimeType: file.type || 'image/jpeg',
+      base64: b64,
+      photoType: 'FOOD'
+    });
+  });
+}
+
+/** A recept összes megjeleníthető képének törlése. */
+function deleteRecipePhoto(photoId) {
+  return api('deletePhoto', { photoId: photoId });
+}
+
+/**
+ * Képnézegető: a recept képei thumbnailsávban, koppintásra nagyban.
+ */
+function openPhotoViewer(photos, index) {
+  if (!photos || !photos.length) return;
+  var pv = $('#photoViewer'), img = $('#pvImg');
+  index = index || 0;
+
+  function draw() {
+    img.src = imageUrl(photos[index].driveFileId, 1400);
+    var multi = photos.length > 1;
+    $('#pvNav').hidden = !multi;
+    $('#pvCount').textContent = (index + 1) + ' / ' + photos.length;
+    $('#pvPrev').disabled = index === 0;
+    $('#pvNext').disabled = index === photos.length - 1;
+    // A következő képet előre betöltjük.
+    if (index < photos.length - 1) (new Image()).src = imageUrl(photos[index + 1].driveFileId, 1400);
+  }
+  function step(d) {
+    var n = index + d;
+    if (n < 0 || n >= photos.length) return;
+    index = n; draw();
+  }
+  $('#pvPrev').onclick = function (e) { e.stopPropagation(); step(-1); };
+  $('#pvNext').onclick = function (e) { e.stopPropagation(); step(1); };
+  var sx = null;
+  pv.ontouchstart = function (e) { sx = e.touches[0].clientX; };
+  pv.ontouchend = function (e) {
+    if (sx === null) return;
+    var dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+  };
+  draw();
+  pv.hidden = false;
+}
+/* A nagy kép külön réteg: bezárása csak a képet zárja, a mögötte lévő recept változatlan marad. */
+function closePhotoViewer() {
+  var pv = $('#photoViewer');
+  pv.hidden = true;
+  $('#pvImg').removeAttribute('src');
+}
+$('#pvClose').onclick = closePhotoViewer;
+$('#photoViewer').onclick = function (e) { if (e.target === this || e.target.id === 'pvImg') closePhotoViewer(); };
+
+/** A thumbnail-sáv a receptnézetben. */
+function photoStripHtml(photos) {
+  if (!photos || !photos.length) return '';
+  return '<div class="photo-strip">' + photos.map(function (p, i) {
+    return '<button class="photo-thumb" data-photo="' + i + '">' +
+      '<img src="' + esc(imageUrl(p.driveFileId)) + '" loading="lazy" alt="">' +
+    '</button>';
+  }).join('') + '</div>';
+}
+
+/* =====================================================================
+   INDÍTÁS
+   ===================================================================== */
+function boot() {
+  try {
+    var savedUrl = localStorage.getItem('receptjeink_url');
+    var savedKey = localStorage.getItem('receptjeink_key');
+    if (savedUrl) SCRIPT_URL = savedUrl;
+    if (savedKey) APP_API_KEY = savedKey;
+  } catch (e) { /* privát mód */ }
+  applySetupHash_();
+
+  // Ha HtmlService-ből töltődik be, az URL a saját script URL-je.
+  if (!SCRIPT_URL && USE_GAS_RUNNER) {
+    SCRIPT_URL = window.location.href.replace(/\/dev$/, '/exec').split('?')[0];
+  }
+
+  window.addEventListener('online', function () { banner('', 'info'); loadRecipes(); });
+  window.addEventListener('offline', function () { banner('Nincs internetkapcsolat — az adatok nem érhetők el.', 'offline'); });
+
+  if (!navigator.onLine) banner('Nincs internetkapcsolat — az adatok nem érhetők el.', 'offline');
+
+  if (!SCRIPT_URL && !USE_GAS_RUNNER) {
+    loadRecipesFallback();
+    openFirstRun_();
+    return;
+  }
+
+  // Előkészítés: amíg a felhasználó a bejelentkező képernyőt nézi vagy a
+  // recepteket várja, a szerver már megnyitja a táblát. Így az első érdemi
+  // kérés nem fizet a szerver-indításért.
+  loadRecipes();
+  setTimeout(checkBackendVersion, 6000);
+  handleDeepLink_();
+}
+
+/**
+ * A backend verziója. Ha a webalkalmazás még a régi kódot futtatja, a
+ * hozzávalók nem érkeznek meg a listával, és a szűrő üresen áll — ezt itt
+ * jelezzük, hogy ne kelljen találgatni.
+ */
+var BACKEND_OK = true;
+function checkBackendVersion() {
+  return api('ping').then(function (r) {
+    var v = String((r && r.version) || '');
+    BACKEND_OK = !v || v >= '2.4';
+    if (!BACKEND_OK) {
+      banner('A webalkalmazás még a régi kódot futtatja (v' + v + '). Az Apps Scriptben ki kell adni az Új verziót, különben a hozzávaló-szűrő nem működik.', 'error');
+    }
+    return BACKEND_OK;
+  }).catch(function () { return true; });
+}
+
+function loadRecipesFallback() {
+  $('#recipeGrid').innerHTML = '<div class="empty-state"><div class="big">⚙️</div>' +
+    'Add meg a ⚙️ Beállításokban az Apps Script webalkalmazás URL-jét és a közös kulcsot.</div>';
+}
+
+/* =====================================================================
+   PWA: beállítókód, első indítás, telepítés, service worker
+   ===================================================================== */
+var SETUP_URL_RE = /^https:\/\/script\.google\.com\//;
+function encodeSetup_(url, key) { return btoa(unescape(encodeURIComponent(url + '|' + key))); }
+function decodeSetup_(code) {
+  try {
+    var s = decodeURIComponent(escape(atob(String(code || '').replace(/\s+/g, ''))));
+    var i = s.indexOf('|');
+    if (i < 1) return null;
+    var url = s.slice(0, i).trim(), key = s.slice(i + 1).trim();
+    return SETUP_URL_RE.test(url) ? { url: url, key: key } : null;
+  } catch (e) { return null; }
+}
+function saveSetup_(url, key) {
+  SCRIPT_URL = url; APP_API_KEY = key;
+  try {
+    localStorage.setItem('receptjeink_url', url);
+    localStorage.setItem('receptjeink_key', key);
+  } catch (e) { /* privát mód */ }
+}
+/* Megnyitható link: https://…/#setup=KÓD — egyszer beállítja az appot, majd eltűnik a címsorból. */
+function applySetupHash_() {
+  var m = /^#setup=(.+)$/.exec(location.hash || '');
+  if (!m) return;
+  var s = decodeSetup_(m[1]);
+  if (s) saveSetup_(s.url, s.key);
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
+function copySetupCode_() {
+  var code = encodeSetup_(SCRIPT_URL, APP_API_KEY);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(
+      function () { toast('Beállítókód a vágólapon. Csak a családnak küldd el!', 4000); },
+      function () { showError('Beállítókód', code); });
+  } else showError('Beállítókód', code);
+}
+function openFirstRun_() {
+  openSheet('Üdv a Receptjeinkben! 🍲',
+    '<p style="margin-top:0">Egyszer meg kell adni, melyik családi adatbázishoz csatlakozzon az app.</p>' +
+    '<label class="field"><span>Beállítókód (ha kaptál egyet)</span>' +
+      '<textarea id="frCode" rows="3" placeholder="Illeszd be ide a kódot"></textarea></label>' +
+    '<p style="text-align:center;color:var(--muted);margin:4px 0 10px">vagy kézzel</p>' +
+    '<label class="field"><span>Apps Script webalkalmazás URL-je</span>' +
+      '<input type="text" id="frUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>' +
+    '<label class="field"><span>Közös hozzáférési kulcs</span><input type="text" id="frKey"></label>' +
+    '<button class="btn primary block" id="frSave">Mentés és indítás</button>');
+  $('#frSave').onclick = function () {
+    var code = $('#frCode').value.trim(), url, key;
+    if (code) {
+      var s = decodeSetup_(code);
+      if (!s) { toast('A beállítókód érvénytelen.', 3500); return; }
+      url = s.url; key = s.key;
+    } else {
+      url = $('#frUrl').value.trim(); key = $('#frKey').value.trim();
+      if (!SETUP_URL_RE.test(url)) { toast('Az URL-nek https://script.google.com/… alakúnak kell lennie.', 4000); return; }
+    }
+    saveSetup_(url, key);
+    closeSheet();
+    loadRecipes();
+    setTimeout(checkBackendVersion, 6000);
+  };
+}
+function handleDeepLink_() {
+  var q = location.search || '';
+  var v = /[?&]view=(menu|shopping)\b/.exec(q);
+  if (v) switchView(v[1]);
+  if (/[?&]new=1\b/.test(q)) setTimeout(openNewRecipe, 400);
+}
+
+/* Telepítés */
+var deferredInstall_ = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall_ = e; });
+window.addEventListener('appinstalled', function () { deferredInstall_ = null; toast('Telepítve! 🎉'); });
+function isStandalone_() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+function installBlockHtml_() {
+  if (USE_GAS_RUNNER) return '';
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var inner = isStandalone_() ? 'Az app telepítve van a készüléken. ✓'
+    : deferredInstall_ ? '<button class="btn primary" id="setInstall">Telepítés a főképernyőre</button>'
+    : ios ? 'Safariban koppints a Megosztás gombra, majd a <b>Főképernyőhöz adás</b> lehetőségre.'
+    : 'A böngésző menüjében válaszd a <b>Telepítés</b> vagy a <b>Hozzáadás a kezdőképernyőhöz</b> lehetőséget.';
+  return '<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><b>📲 Telepítés a telefonra</b>' +
+    '<p style="font-size:13px;color:var(--muted);margin:6px 0 0">' + inner + '</p></div>';
+}
+
+/* Service worker: offline héj + képgyorsítótár; új verziónál értesítés */
+if ('serviceWorker' in navigator && !USE_GAS_RUNNER && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () { /* nem kritikus */ });
+  });
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    if (e.data && e.data.type === 'shell-updated') {
+      var b = $('#banner');
+      banner('Új verzió érhető el — koppints ide a frissítéshez.', 'info');
+      b.onclick = function () { if (b.textContent.indexOf('Új verzió') === 0) location.reload(); };
+    }
+  });
+}
+
+boot();
+</script>
+</body>
+</html>
