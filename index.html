@@ -2198,9 +2198,17 @@ $('#btnSettings').onclick = function () {
     '</p>' +
     '<button class="btn small" id="setPing" style="margin-top:10px">Kapcsolat tesztelése</button>' +
     (USE_GAS_RUNNER ? '' : ' <button class="btn small" id="setCode" style="margin-top:10px">Beállítókód másolása</button>') +
+    wakeBlockHtml_() +
     installBlockHtml_()
   );
   if ($('#setCode')) $('#setCode').onclick = copySetupCode_;
+  if ($('#setWake')) {
+    $('#setWake').checked = wakeEnabled_();
+    $('#setWake').onchange = function () {
+      try { localStorage.setItem('receptjeink_wake', this.checked ? '1' : '0'); } catch (e) {}
+      syncWake_();
+    };
+  }
   if ($('#setInstall')) $('#setInstall').onclick = function () {
     var p = deferredInstall_; deferredInstall_ = null;
     closeSheet();
@@ -2854,6 +2862,47 @@ function installBlockHtml_() {
     : 'A böngésző menüjében válaszd a <b>Telepítés</b> vagy a <b>Hozzáadás a kezdőképernyőhöz</b> lehetőséget.';
   return '<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><b>📲 Telepítés a telefonra</b>' +
     '<p style="font-size:13px;color:var(--muted);margin:6px 0 0">' + inner + '</p></div>';
+}
+
+/* =====================================================================
+   Kijelző ébren tartása: recept megnyitva és főzés módban nem alszik el a képernyő
+   ===================================================================== */
+var wakeLock_ = null;   // null | true (kérés folyamatban) | WakeLockSentinel
+function wakeEnabled_() {
+  try { return localStorage.getItem('receptjeink_wake') !== '0'; } catch (e) { return true; }
+}
+function wakeWanted_() {
+  if (!wakeEnabled_() || document.visibilityState !== 'visible') return false;
+  if ($('#cookMode').classList.contains('open')) return true;
+  return $('#sheet').classList.contains('open') && !!$('#detailIngs');
+}
+function syncWake_() {
+  if (!('wakeLock' in navigator)) return;
+  var want = wakeWanted_();
+  if (want && !wakeLock_) {
+    wakeLock_ = true;
+    navigator.wakeLock.request('screen').then(function (l) {
+      wakeLock_ = l;
+      l.addEventListener('release', function () { if (wakeLock_ === l) wakeLock_ = null; });
+      if (!wakeWanted_()) { wakeLock_ = null; l.release(); }
+    }).catch(function () { wakeLock_ = null; });
+  } else if (!want && wakeLock_ && wakeLock_ !== true) {
+    var l = wakeLock_;
+    wakeLock_ = null;
+    l.release().catch(function () {});
+  }
+}
+function wakeBlockHtml_() {
+  if (USE_GAS_RUNNER || !('wakeLock' in navigator)) return '';
+  return '<label style="display:flex;gap:10px;align-items:center;margin-top:18px;cursor:pointer">' +
+    '<input type="checkbox" id="setWake"> <span>Kijelző ébren tartása, amíg egy receptet nézek</span></label>';
+}
+if ('wakeLock' in navigator) {
+  new MutationObserver(syncWake_).observe($('#sheet'), { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(syncWake_).observe($('#sheetBody'), { childList: true });
+  new MutationObserver(syncWake_).observe($('#cookMode'), { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('visibilitychange', syncWake_);   // a rendszer elbocsátja, ha az app háttérbe kerül
+  document.addEventListener('click', syncWake_);              // néhány böngésző csak érintés után engedi
 }
 
 /* Service worker: offline héj + képgyorsítótár; új verziónál értesítés */
